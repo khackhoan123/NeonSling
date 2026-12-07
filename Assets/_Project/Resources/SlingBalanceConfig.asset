@@ -36,7 +36,9 @@ MonoBehaviour:
   BoostRingInterval: 28
   CoinsPerMeter: 0.6
   IncomePerLevel: 0.25
+  BoostPerLevel: 0.12
   PowerBaseCost: 20
   BounceBaseCost: 20
+  BoostBaseCost: 25
   IncomeBaseCost: 25
   UpgradeCostGrowth: 1.55

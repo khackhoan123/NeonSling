@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99ec4e0166bfac541b7b64dd858c213e, type: 3}
+  m_Name: CosmeticCatalog
+  m_EditorClassIdentifier: Game.Runtime::NeonSling.Runtime.Config.CosmeticCatalogSO
+  _skins:
+  - {fileID: 11400000, guid: 2c73c45af5c3ef74c96e622f029a3a65, type: 2}
+  - {fileID: 11400000, guid: d0f9132b7198bda42991e71dc034e720, type: 2}
+  - {fileID: 11400000, guid: 6c8f7cfc7ff08054ca21e37eb42fd30e, type: 2}
+  - {fileID: 11400000, guid: 344e8d9e08510834bb753e3f43523764, type: 2}
+  - {fileID: 11400000, guid: 0d6a5a3287de2a24aad6e365f0c4c83f, type: 2}
+  - {fileID: 11400000, guid: 6f140ffe1600ce34f913b2855fd5b733, type: 2}
