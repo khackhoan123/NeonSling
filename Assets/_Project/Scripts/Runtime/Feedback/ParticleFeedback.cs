@@ -6,8 +6,17 @@ namespace NeonSling.Runtime.Feedback
     {
         [SerializeField] private ParticleSystem _sparkParticles;
 
+        private Color _ballParticleColor = new Color(0.2f, 0.9f, 1f, 1f);
+
+        public void SetBallParticleColor(Color color)
+        {
+            color.a = 1f;
+            _ballParticleColor = color;
+        }
+
         private void OnEnable()
         {
+            GameEvents.OnBallLaunched += HandleBallLaunched;
             GameEvents.OnBallBounced += HandleBallBounced;
             GameEvents.OnCoinCollected += HandleCoinCollected;
             GameEvents.OnBoostTriggered += HandleBoostTriggered;
@@ -17,6 +26,7 @@ namespace NeonSling.Runtime.Feedback
 
         private void OnDisable()
         {
+            GameEvents.OnBallLaunched -= HandleBallLaunched;
             GameEvents.OnBallBounced -= HandleBallBounced;
             GameEvents.OnCoinCollected -= HandleCoinCollected;
             GameEvents.OnBoostTriggered -= HandleBoostTriggered;
@@ -24,10 +34,16 @@ namespace NeonSling.Runtime.Feedback
             GameEvents.OnObstacleHit -= HandleObstacleHit;
         }
 
+        private void HandleBallLaunched(Vector3 position, bool isPerfect, float _)
+        {
+            int count = isPerfect ? 24 : 14;
+            EmitBurst(position, _ballParticleColor, count);
+        }
+
         private void HandleBallBounced(Vector3 position, float impactSpeed)
         {
             int count = Mathf.Clamp(Mathf.RoundToInt(impactSpeed * 1.1f), 6, 20);
-            EmitBurst(position, new Color(0.2f, 0.9f, 1f, 1f), count);
+            EmitBurst(position, _ballParticleColor, count);
         }
 
         private void HandleCoinCollected(Vector3 position, int _)

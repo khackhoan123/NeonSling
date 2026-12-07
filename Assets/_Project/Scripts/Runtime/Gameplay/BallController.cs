@@ -60,12 +60,30 @@ namespace NeonSling.Runtime.Gameplay
             }
         }
 
-        public void ApplySkin(Color color, Gradient trailGradient)
+        public void ApplySkin(Sprite primarySprite, Color color, Gradient trailGradient)
         {
             if (_spriteRenderer == null) _spriteRenderer = GetComponent<SpriteRenderer>();
-            if (_spriteRenderer != null) _spriteRenderer.color = color;
+            if (_spriteRenderer != null)
+            {
+                if (primarySprite != null)
+                {
+                    _spriteRenderer.sprite = primarySprite;
+                }
+                _spriteRenderer.color = color;
+            }
             if (_trail == null) _trail = GetComponentInChildren<TrailRenderer>();
             if (_trail != null && trailGradient != null) _trail.colorGradient = trailGradient;
+        }
+
+        public void ApplySkin(Color color, Gradient trailGradient)
+        {
+            ApplySkin(null, color, trailGradient);
+        }
+
+        public void SetAimingPosition(Vector3 worldPosition)
+        {
+            if (_rb != null && _rb.bodyType == RigidbodyType2D.Dynamic) return;
+            transform.position = worldPosition;
         }
 
         public void ConfigureBalance(SlingBalanceSO balance)

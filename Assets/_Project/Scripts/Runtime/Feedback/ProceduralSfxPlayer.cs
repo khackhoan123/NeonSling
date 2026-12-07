@@ -6,6 +6,25 @@ namespace NeonSling.Runtime.Feedback
     public sealed class ProceduralSfxPlayer : MonoBehaviour
     {
         [SerializeField] private AudioSource _audioSource;
+        private bool _isMuted;
+
+        public bool IsMuted => _isMuted;
+
+        public bool ToggleMute()
+        {
+            SetMuted(!_isMuted);
+            return _isMuted;
+        }
+
+        public void SetMuted(bool muted)
+        {
+            _isMuted = muted;
+            if (_audioSource != null)
+            {
+                _audioSource.mute = muted;
+            }
+            PlayerPrefs.SetInt("NeonSling_Muted", muted ? 1 : 0);
+        }
 
         private AudioClip _launchClip;
         private AudioClip _perfectClip;
@@ -19,6 +38,8 @@ namespace NeonSling.Runtime.Feedback
         private void Awake()
         {
             if (_audioSource == null) _audioSource = GetComponent<AudioSource>();
+            _isMuted = PlayerPrefs.GetInt("NeonSling_Muted", 0) == 1;
+            if (_audioSource != null) _audioSource.mute = _isMuted;
 
             _launchClip = CreateSweepClip("SFX_Launch", 0.16f, 220f, 540f, 0.35f, false);
             _perfectClip = CreateSweepClip("SFX_Perfect", 0.24f, 440f, 980f, 0.45f, false);

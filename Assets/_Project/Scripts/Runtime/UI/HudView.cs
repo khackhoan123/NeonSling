@@ -8,9 +8,43 @@ namespace NeonSling.Runtime.UI
         [SerializeField] private TMP_Text _distanceText;
         [SerializeField] private TMP_Text _bestText;
         [SerializeField] private TMP_Text _coinsText;
+        [SerializeField] private UnityEngine.UI.Button _soundToggleButton;
+        [SerializeField] private UnityEngine.UI.Image _soundIconImage;
 
         private int _lastDistanceTenths = -1;
         private int _lastCoins = int.MinValue;
+        private NeonSling.Runtime.Feedback.ProceduralSfxPlayer _sfxPlayer;
+
+        private void Awake()
+        {
+            if (_soundToggleButton != null)
+            {
+                _sfxPlayer = FindAnyObjectByType<NeonSling.Runtime.Feedback.ProceduralSfxPlayer>();
+                RefreshSoundIcon();
+                _soundToggleButton.onClick.RemoveAllListeners();
+                _soundToggleButton.onClick.AddListener(HandleSoundToggleClicked);
+            }
+        }
+
+        private void HandleSoundToggleClicked()
+        {
+            if (_sfxPlayer == null)
+            {
+                _sfxPlayer = FindAnyObjectByType<NeonSling.Runtime.Feedback.ProceduralSfxPlayer>();
+            }
+            if (_sfxPlayer != null)
+            {
+                _sfxPlayer.ToggleMute();
+                RefreshSoundIcon();
+            }
+        }
+
+        private void RefreshSoundIcon()
+        {
+            if (_soundIconImage == null) return;
+            bool muted = _sfxPlayer != null && _sfxPlayer.IsMuted;
+            _soundIconImage.color = muted ? new Color(0.45f, 0.5f, 0.6f, 0.55f) : Color.white;
+        }
 
         public void SetDistance(float meters)
         {

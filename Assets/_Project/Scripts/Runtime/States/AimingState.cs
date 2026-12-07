@@ -34,7 +34,15 @@ namespace NeonSling.Runtime.States
             bool isPerfect = SlingCalculator.IsPerfectTiming(power01, balance.PerfectMin, balance.PerfectMax);
 
             _game.PowerMeter.SetPower(power01, isPerfect);
-            if (_game.Striker != null)
+            if (_game.Launcher != null)
+            {
+                Vector3 pulledBallPos = _game.Launcher.SetTension(power01, _game.StartPosition, isPerfect);
+                if (_game.Ball != null)
+                {
+                    _game.Ball.SetAimingPosition(pulledBallPos);
+                }
+            }
+            else if (_game.Striker != null)
             {
                 _game.Striker.SetWindUp(power01);
             }
@@ -52,7 +60,15 @@ namespace NeonSling.Runtime.States
                     balance.PerfectMax,
                     balance.PerfectMultiplier);
 
-                if (_game.Striker != null)
+                if (_game.Launcher != null)
+                {
+                    _game.Launcher.PlayLaunch(power01);
+                    if (_game.Ball != null)
+                    {
+                        _game.Ball.SetAimingPosition(_game.StartPosition);
+                    }
+                }
+                else if (_game.Striker != null)
                 {
                     _game.Striker.PlayKick();
                 }

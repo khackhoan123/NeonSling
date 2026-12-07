@@ -16,7 +16,9 @@ namespace NeonSling.Runtime.Gameplay
         [SerializeField] private SlingBalanceSO _balance;
         [SerializeField] private CosmeticCatalogSO _cosmeticCatalog;
         [SerializeField] private BallController _ball;
+        [SerializeField] private SlingLauncherController _launcher;
         [SerializeField] private StrikerController _striker;
+        [SerializeField] private ParticleFeedback _particleFeedback;
         [SerializeField] private InfiniteGround _ground;
         [SerializeField] private WorldSpawner _spawner;
         [SerializeField] private InputReader _input;
@@ -49,7 +51,9 @@ namespace NeonSling.Runtime.Gameplay
         private bool _lastRunWasNewBest;
 
         public SlingBalanceSO Balance => _balance;
+        public CosmeticCatalogSO CosmeticCatalog => _cosmeticCatalog;
         public BallController Ball => _ball;
+        public SlingLauncherController Launcher => _launcher;
         public StrikerController Striker => _striker;
         public InfiniteGround Ground => _ground;
         public WorldSpawner Spawner => _spawner;
@@ -89,6 +93,16 @@ namespace NeonSling.Runtime.Gameplay
             if (_cosmeticCatalog == null)
             {
                 _cosmeticCatalog = Resources.Load<CosmeticCatalogSO>("CosmeticCatalog");
+            }
+
+            if (_launcher == null)
+            {
+                _launcher = FindAnyObjectByType<SlingLauncherController>();
+            }
+
+            if (_particleFeedback == null)
+            {
+                _particleFeedback = FindAnyObjectByType<ParticleFeedback>();
             }
 
             _saveService = new SaveDataService();
@@ -184,7 +198,21 @@ namespace NeonSling.Runtime.Gameplay
 
             _ball.ConfigureBalance(_balance);
             _ball.ResetToStart(_startPosition, bounciness, boostMultiplier);
-            if (_striker != null) _striker.ResetPose();
+            if (_launcher != null)
+            {
+                _launcher.ResetLauncher(_startPosition, _balance != null ? _balance.LaunchAngleDegrees : 42f);
+            }
+            if (_striker != null)
+            {
+                if (_launcher != null && _striker.gameObject.activeSelf)
+                {
+                    _striker.gameObject.SetActive(false);
+                }
+                else
+                {
+                    _striker.ResetPose();
+                }
+            }
             _ground.ResetGround();
             _spawner.ResetWorld(_saveData.BestDistance, _onCoinPickedUp);
 
@@ -377,14 +405,28 @@ namespace NeonSling.Runtime.Gameplay
         {
             if (_cosmeticCatalog == null || _cosmeticShop == null) return;
 
-            if (_ball != null && _cosmeticCatalog.TryGetSkin(_cosmeticShop.EquippedBallSkinId, out CosmeticSkinSO ballSkin))
+            if (_cosmeticCatalog.TryGetSkin(_cosmeticShop.EquippedBallSkinId, out CosmeticSkinSO ballSkin))
             {
-                _ball.ApplySkin(ballSkin.PrimaryColor, ballSkin.TrailGradient);
+                if (_ball != null)
+                {
+                    _ball.ApplySkin(ballSkin.PrimarySprite, ballSkin.PrimaryColor, ballSkin.TrailGradient);
+                }
+                if (_particleFeedback != null)
+                {
+                    _particleFeedback.SetBallParticleColor(ballSkin.ParticleColor);
+                }
             }
 
-            if (_striker != null && _cosmeticCatalog.TryGetSkin(_cosmeticShop.EquippedLauncherSkinId, out CosmeticSkinSO launcherSkin))
+            if (_cosmeticCatalog.TryGetSkin(_cosmeticShop.EquippedLauncherSkinId, out CosmeticSkinSO launcherSkin))
             {
-                _striker.ApplyAccent(launcherSkin.AccentColor);
+                if (_launcher != null)
+                {
+                    _launcher.ApplySkin(launcherSkin);
+                }
+                else if (_striker != null)
+                {
+                    _striker.ApplyAccent(launcherSkin.AccentColor);
+                }
             }
         }
 

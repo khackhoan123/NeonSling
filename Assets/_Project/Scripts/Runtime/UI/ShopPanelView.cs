@@ -91,8 +91,29 @@ namespace NeonSling.Runtime.UI
             else if (def.UnlockMethod == UnlockMethod.Coins) status = $"{def.CoinCost} coins";
             else status = $"Watch ads {shop.GetAdProgress(def.Id)}/{def.RequiredAds}";
 
+            Sprite skinIcon = null;
+            Color iconTint = Color.white;
+            if (_game.CosmeticCatalog != null && _game.CosmeticCatalog.TryGetSkin(def.Id, out NeonSling.Runtime.Config.CosmeticSkinSO skinSo))
+            {
+                skinIcon = skinSo.Icon != null ? skinSo.Icon : skinSo.PrimarySprite;
+                iconTint = skinSo.PrimaryColor;
+            }
+
+            float textMinX = 0f;
+            if (skinIcon != null)
+            {
+                RectTransform iconRt = NewRect("Icon", row);
+                Image iconImg = iconRt.gameObject.AddComponent<Image>();
+                iconImg.sprite = skinIcon;
+                iconImg.color = iconTint;
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+                Stretch(iconRt, new Vector2(0.02f, 0.12f), new Vector2(0.18f, 0.88f), Vector2.zero, Vector2.zero);
+                textMinX = 0.19f;
+            }
+
             TMP_Text name = NewText(row, "Name", $"{def.DisplayName}\n<size=60%>{status}</size>", 36, TextAlignmentOptions.Left);
-            Stretch(name.rectTransform, new Vector2(0f, 0f), new Vector2(0.62f, 1f), new Vector2(24f, 0f), Vector2.zero);
+            Stretch(name.rectTransform, new Vector2(textMinX, 0f), new Vector2(0.62f, 1f), new Vector2(textMinX > 0f ? 8f : 24f, 0f), Vector2.zero);
 
             string label;
             bool interactable;
