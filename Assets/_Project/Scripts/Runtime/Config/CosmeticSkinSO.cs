@@ -19,6 +19,8 @@ namespace NeonSling.Runtime.Config
         public Sprite PrimarySprite;
         public Color PrimaryColor = Color.white;
         public Color AccentColor = new Color(0.18f, 0.95f, 0.88f, 1f);
+        public Color ParticleColor = new Color(0.2f, 0.9f, 1f, 1f);
+        public Color EnergyBandColor = new Color(0.18f, 0.95f, 0.88f, 1f);
         public Gradient TrailGradient;
 
         public CosmeticDefinition ToCoreDefinition()

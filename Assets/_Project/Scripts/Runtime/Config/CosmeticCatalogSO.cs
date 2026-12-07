@@ -68,14 +68,16 @@ namespace NeonSling.Runtime.Config
 
         public static List<CosmeticDefinition> BuildFallbackCatalog()
         {
-            return new List<CosmeticDefinition>(6)
+            return new List<CosmeticDefinition>(8)
             {
-                new CosmeticDefinition(DefaultBallSkinId, "Classic Soccer", CosmeticCategory.Ball, UnlockMethod.Default),
-                new CosmeticDefinition("ball_cyber_plasma", "Cyber Plasma", CosmeticCategory.Ball, UnlockMethod.Coins, coinCost: 150),
-                new CosmeticDefinition("ball_supernova", "Supernova Core", CosmeticCategory.Ball, UnlockMethod.RewardedAd, requiredAds: 3),
-                new CosmeticDefinition(DefaultLauncherSkinId, "Street Striker", CosmeticCategory.Launcher, UnlockMethod.Default),
-                new CosmeticDefinition("launcher_golden_boot", "Golden Striker", CosmeticCategory.Launcher, UnlockMethod.Coins, coinCost: 200),
-                new CosmeticDefinition("launcher_mecha_leg", "Mecha Striker", CosmeticCategory.Launcher, UnlockMethod.RewardedAd, requiredAds: 3)
+                new CosmeticDefinition(DefaultBallSkinId, "Neon Cyber Soccer", CosmeticCategory.Ball, UnlockMethod.Default),
+                new CosmeticDefinition("ball_fireball", "Blazing Fireball", CosmeticCategory.Ball, UnlockMethod.Coins, coinCost: 150),
+                new CosmeticDefinition("ball_frost_orb", "Cryo Frost Orb", CosmeticCategory.Ball, UnlockMethod.Coins, coinCost: 260),
+                new CosmeticDefinition("ball_plasma_volt", "Plasma Volt", CosmeticCategory.Ball, UnlockMethod.RewardedAd, requiredAds: 3),
+                new CosmeticDefinition(DefaultLauncherSkinId, "Cyber Neon Sling", CosmeticCategory.Launcher, UnlockMethod.Default),
+                new CosmeticDefinition("launcher_inferno", "Inferno Cannon", CosmeticCategory.Launcher, UnlockMethod.Coins, coinCost: 200),
+                new CosmeticDefinition("launcher_cryo", "Cryo Crystal Sling", CosmeticCategory.Launcher, UnlockMethod.Coins, coinCost: 320),
+                new CosmeticDefinition("launcher_golden_apex", "Golden Apex Sling", CosmeticCategory.Launcher, UnlockMethod.RewardedAd, requiredAds: 3)
             };
         }
 
@@ -83,12 +85,12 @@ namespace NeonSling.Runtime.Config
         {
             if (!hasDefaultBall)
             {
-                list.Insert(0, new CosmeticDefinition(DefaultBallSkinId, "Classic Soccer", CosmeticCategory.Ball, UnlockMethod.Default));
+                list.Insert(0, new CosmeticDefinition(DefaultBallSkinId, "Neon Cyber Soccer", CosmeticCategory.Ball, UnlockMethod.Default));
             }
 
             if (!hasDefaultLauncher)
             {
-                list.Add(new CosmeticDefinition(DefaultLauncherSkinId, "Street Striker", CosmeticCategory.Launcher, UnlockMethod.Default));
+                list.Add(new CosmeticDefinition(DefaultLauncherSkinId, "Cyber Neon Sling", CosmeticCategory.Launcher, UnlockMethod.Default));
             }
         }
     }

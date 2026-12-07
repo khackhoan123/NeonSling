@@ -15,7 +15,9 @@ MonoBehaviour:
   _skins:
   - {fileID: 11400000, guid: 2c73c45af5c3ef74c96e622f029a3a65, type: 2}
   - {fileID: 11400000, guid: d0f9132b7198bda42991e71dc034e720, type: 2}
+  - {fileID: 11400000, guid: 21887134cffeb32b004f444ac353e0d7, type: 2}
   - {fileID: 11400000, guid: 6c8f7cfc7ff08054ca21e37eb42fd30e, type: 2}
   - {fileID: 11400000, guid: 344e8d9e08510834bb753e3f43523764, type: 2}
   - {fileID: 11400000, guid: 0d6a5a3287de2a24aad6e365f0c4c83f, type: 2}
+  - {fileID: 11400000, guid: 25f3ff712a83895e3dd8f7cf3ff21584, type: 2}
   - {fileID: 11400000, guid: 6f140ffe1600ce34f913b2855fd5b733, type: 2}
