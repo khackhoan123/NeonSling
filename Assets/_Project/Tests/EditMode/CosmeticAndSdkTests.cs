@@ -356,5 +356,82 @@ namespace NeonSling.Tests.EditMode
                 Object.DestroyImmediate(hostGo);
             }
         }
+
+        [Test]
+        public void Phase3_CosmeticCatalogAsset_Has4BallsAnd4Launchers_WithSpritesAndGradients()
+        {
+            var catalog = Resources.Load<CosmeticCatalogSO>("CosmeticCatalog");
+            Assert.IsNotNull(catalog, "Resources/CosmeticCatalog.asset must exist.");
+
+            var defs = catalog.BuildCoreDefinitions();
+            var shop = new CosmeticShopService(defs);
+
+            Assert.AreEqual(4, shop.GetItemsByCategory(CosmeticCategory.Ball).Count, "Expected 4 Ball Skins.");
+            Assert.AreEqual(4, shop.GetItemsByCategory(CosmeticCategory.Launcher).Count, "Expected 4 Launcher Skins.");
+
+            for (int i = 0; i < catalog.Skins.Count; i++)
+            {
+                CosmeticSkinSO skin = catalog.Skins[i];
+                Assert.IsNotNull(skin);
+                Assert.IsNotNull(skin.PrimarySprite, $"Skin {skin.SkinId} must have PrimarySprite assigned.");
+                Assert.IsNotNull(skin.Icon, $"Skin {skin.SkinId} must have Icon assigned.");
+                Assert.IsNotNull(skin.TrailGradient, $"Skin {skin.SkinId} must have TrailGradient assigned.");
+                Assert.Greater(skin.ParticleColor.a, 0.5f, $"Skin {skin.SkinId} must have ParticleColor configured.");
+                Assert.Greater(skin.EnergyBandColor.a, 0.5f, $"Skin {skin.SkinId} must have EnergyBandColor configured.");
+            }
+        }
+
+        [Test]
+        public void SlingLauncherController_AimingPullback42Deg_AndLaunchRecoil_BehaveDeterministically()
+        {
+            var root = new GameObject("TestSlingLauncher");
+            var barrel = new GameObject("BarrelPivot");
+            barrel.transform.SetParent(root.transform, false);
+            var bodySr = barrel.AddComponent<SpriteRenderer>();
+
+            var upperTip = new GameObject("UpperTip");
+            upperTip.transform.SetParent(barrel.transform, false);
+            upperTip.transform.localPosition = new Vector3(0.8f, 0.4f, 0f);
+
+            var lowerTip = new GameObject("LowerTip");
+            lowerTip.transform.SetParent(barrel.transform, false);
+            lowerTip.transform.localPosition = new Vector3(0.8f, -0.4f, 0f);
+
+            var upperBand = new GameObject("UpperBand").AddComponent<LineRenderer>();
+            upperBand.transform.SetParent(root.transform, false);
+            var lowerBand = new GameObject("LowerBand").AddComponent<LineRenderer>();
+            lowerBand.transform.SetParent(root.transform, false);
+
+            try
+            {
+                var launcher = root.AddComponent<SlingLauncherController>();
+                Vector3 restPos = new Vector3(0f, -2.55f, 0f);
+                launcher.ResetLauncher(restPos, 42f);
+
+                Assert.AreEqual(42f, barrel.transform.localEulerAngles.z, 0.05f);
+
+                Vector3 pulledZero = launcher.SetTension(0f, restPos, false);
+                Assert.AreEqual(restPos.x, pulledZero.x, 0.001f);
+                Assert.AreEqual(restPos.y, pulledZero.y, 0.001f);
+
+                Vector3 pulledFull = launcher.SetTension(1f, restPos, true);
+                Assert.Less(pulledFull.x, restPos.x, "Pullback at 42 deg must move ball backward (-X).");
+                Assert.Less(pulledFull.y, restPos.y, "Pullback at 42 deg must move ball downward (-Y).");
+
+                var skin = ScriptableObject.CreateInstance<CosmeticSkinSO>();
+                skin.PrimaryColor = Color.white;
+                skin.EnergyBandColor = new Color(1f, 0.4f, 0.1f, 1f);
+                launcher.ApplySkin(skin);
+
+                Vector3 preLaunchBarrelPos = barrel.transform.localPosition;
+                launcher.PlayLaunch(1f);
+                Assert.Less(barrel.transform.localPosition.x, preLaunchBarrelPos.x, "Launch must trigger immediate backward recoil.");
+                Object.DestroyImmediate(skin);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
     }
 }
