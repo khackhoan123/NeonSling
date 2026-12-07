@@ -5,6 +5,14 @@
 
 ---
 
+## 0. Token-Efficient Navigation (`docs/CODEMAP.md`)
+
+- **Read `docs/CODEMAP.md` FIRST** before scanning folders or searching across files — jump directly to the exact target scripts listed there.
+- For large files (`>250` lines, such as `WorldSpawner.cs`, `NeonSlingSceneBuilder.cs`, or `.unity` YAML), search for the target method/field or read specific line ranges (`StartLine`–`EndLine`) instead of reading the entire file.
+- Whenever you add, remove, or rename a script/asset, update `docs/CODEMAP.md` (1 line per entry) so the map never goes stale.
+
+---
+
 ## 1. Assembly Boundaries & Pure C# Core (`Game.Core`)
 
 - **`Game.Core` MUST remain 100% pure C#** (`"noEngineReferences": true` in `Assets/_Project/Scripts/Core/Game.Core.asmdef`).
