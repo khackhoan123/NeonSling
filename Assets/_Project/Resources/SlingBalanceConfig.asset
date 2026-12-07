@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2118a6776427f68429afbd4a85e529ee, type: 3}
+  m_Name: SlingBalanceConfig
+  m_EditorClassIdentifier: Game.Runtime::NeonSling.Runtime.Config.SlingBalanceSO
+  LaunchAngleDegrees: 42
+  BaseLaunchSpeed: 16
+  PowerSpeedPerLevel: 2.2
+  MinPowerRatio: 0.35
+  MeterOscillationSpeed: 1.65
+  PerfectMin: 0.85
+  PerfectMax: 0.96
+  PerfectMultiplier: 1.35
+  StopVelocityThreshold: 0.35
+  StopConfirmDuration: 0.45
+  BoostSpeedAdd: 8.5
+  BoostUpwardLift: 4.5
+  BaseBounciness: 0.56
+  BouncinessPerLevel: 0.045
+  MaxBounciness: 0.9
+  MarkerIntervalMeters: 25
+  SpawnAheadDistance: 38
+  DespawnBehindDistance: 22
+  CoinSpacingMin: 9
+  CoinSpacingMax: 15
+  CoinValue: 10
+  BoostRingInterval: 28
+  CoinsPerMeter: 0.6
+  IncomePerLevel: 0.25
+  PowerBaseCost: 20
+  BounceBaseCost: 20
+  IncomeBaseCost: 25
+  UpgradeCostGrowth: 1.55
