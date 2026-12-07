@@ -92,6 +92,92 @@ namespace NeonSling.Core
             return 1f + safeLevel * Math.Max(0f, incomePerLevel);
         }
 
+        public static float CalculateBoostMultiplier(int boostLevel, float boostPerLevel)
+        {
+            int safeLevel = Math.Max(0, boostLevel);
+            return 1f + safeLevel * Math.Max(0f, boostPerLevel);
+        }
+
+        /// <summary>
+        /// Determines whether a grounded ball has lost enough horizontal and vertical momentum
+        /// to switch into zero-restitution ground settling so Box2D micro-bounces cannot loop forever.
+        /// </summary>
+        public static bool ShouldEnterGroundSettle(
+            float velocityX,
+            float velocityY,
+            float brakeVelocityThreshold,
+            float settleVerticalThreshold)
+        {
+            return Math.Abs(velocityX) <= Math.Max(0f, brakeVelocityThreshold)
+                && Math.Abs(velocityY) <= Math.Max(0f, settleVerticalThreshold);
+        }
+
+        /// <summary>
+        /// Computes the damped post-impact vertical velocity when the ball hits the ground
+        /// at low horizontal speed, suppressing infinite vertical pogo-bouncing.
+        /// </summary>
+        public static float DampGroundBounceVertical(
+            float velocityX,
+            float velocityY,
+            float brakeVelocityThreshold,
+            float settleVerticalThreshold,
+            float lowSpeedBounceDamping,
+            out bool enteredSettle)
+        {
+            float safeBrake = Math.Max(0f, brakeVelocityThreshold);
+            float safeSettleY = Math.Max(0f, settleVerticalThreshold);
+
+            if (Math.Abs(velocityX) > safeBrake)
+            {
+                enteredSettle = false;
+                return velocityY;
+            }
+
+            if (Math.Abs(velocityY) <= safeSettleY)
+            {
+                enteredSettle = true;
+                return velocityY > 0f ? 0f : velocityY;
+            }
+
+            if (velocityY > 0f)
+            {
+                float clampedDamping = Clamp01(lowSpeedBounceDamping);
+                float dampedY = velocityY * clampedDamping;
+                if (dampedY <= safeSettleY)
+                {
+                    enteredSettle = true;
+                    return 0f;
+                }
+
+                enteredSettle = false;
+                return dampedY;
+            }
+
+            enteredSettle = false;
+            return velocityY;
+        }
+
+        /// <summary>
+        /// Evaluates whether the ball is below the stop velocity threshold to confirm run completion.
+        /// </summary>
+        public static bool IsBallBelowStopThreshold(
+            float velocityX,
+            float velocityY,
+            bool isSettlingOnGround,
+            float stopVelocityThreshold,
+            float groundedStopVerticalTolerance = 0.75f)
+        {
+            float safeStop = Math.Max(0.01f, stopVelocityThreshold);
+            if (isSettlingOnGround)
+            {
+                float safeVerticalTol = Math.Max(safeStop, groundedStopVerticalTolerance);
+                return Math.Abs(velocityX) < safeStop && Math.Abs(velocityY) < safeVerticalTol;
+            }
+
+            double speedSq = (double)velocityX * velocityX + (double)velocityY * velocityY;
+            return speedSq < (double)safeStop * safeStop;
+        }
+
         public static int CalculateRunCoins(
             float distanceMeters,
             int collectedCoins,
