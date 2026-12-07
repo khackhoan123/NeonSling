@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using NeonSling.Core;
 using UnityEngine;
 
 namespace NeonSling.Runtime.Config
@@ -25,6 +27,12 @@ namespace NeonSling.Runtime.Config
         public float BrakeDeceleration = 6.5f;
         public float StopVelocityThreshold = 0.35f;
         public float StopConfirmDuration = 0.35f;
+        [Tooltip("Max |vy| (m/s) at which a slow-rolling ball stops bouncing and settles on the ground.")]
+        public float GroundSettleVerticalThreshold = 2.2f;
+        [Range(0f, 1f), Tooltip("Vertical velocity kept after a ground impact while moving slowly horizontally.")]
+        public float LowSpeedBounceDamping = 0.35f;
+        [Tooltip("Max |vy| allowed while settled on ground for the ball to count as stopped.")]
+        public float GroundedStopVerticalTolerance = 0.75f;
 
         [Header("Hit-Stop & Juice")]
         public float HitStopDuration = 0.07f;
@@ -61,9 +69,48 @@ namespace NeonSling.Runtime.Config
         [Header("Upgrades & Economy")]
         public float CoinsPerMeter = 0.6f;
         public float IncomePerLevel = 0.25f;
+        public float BoostPerLevel = 0.12f;
         public int PowerBaseCost = 20;
         public int BounceBaseCost = 20;
+        public int BoostBaseCost = 25;
         public int IncomeBaseCost = 25;
         public float UpgradeCostGrowth = 1.55f;
+
+        [Header("Optional Data-Driven Upgrade Overrides")]
+        [SerializeField] private UpgradeDefinitionSO[] _upgradeDefinitions;
+
+        public List<UpgradeSpec> BuildUpgradeSpecs()
+        {
+            var specs = new List<UpgradeSpec>(4);
+            bool hasPower = false;
+            bool hasBounce = false;
+            bool hasBoost = false;
+            bool hasIncome = false;
+
+            if (_upgradeDefinitions != null)
+            {
+                for (int i = 0; i < _upgradeDefinitions.Length; i++)
+                {
+                    UpgradeDefinitionSO def = _upgradeDefinitions[i];
+                    if (def == null) continue;
+
+                    specs.Add(def.ToSpec(UpgradeCostGrowth));
+                    switch (def.UpgradeType)
+                    {
+                        case UpgradeType.Power: hasPower = true; break;
+                        case UpgradeType.Bounce: hasBounce = true; break;
+                        case UpgradeType.BoostForce: hasBoost = true; break;
+                        case UpgradeType.Income: hasIncome = true; break;
+                    }
+                }
+            }
+
+            if (!hasPower) specs.Add(new UpgradeSpec(UpgradeType.Power, "POWER", PowerBaseCost, UpgradeCostGrowth));
+            if (!hasBounce) specs.Add(new UpgradeSpec(UpgradeType.Bounce, "BOUNCE", BounceBaseCost, UpgradeCostGrowth));
+            if (!hasBoost) specs.Add(new UpgradeSpec(UpgradeType.BoostForce, "BOOST", BoostBaseCost, UpgradeCostGrowth));
+            if (!hasIncome) specs.Add(new UpgradeSpec(UpgradeType.Income, "INCOME", IncomeBaseCost, UpgradeCostGrowth));
+
+            return specs;
+        }
     }
 }

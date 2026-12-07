@@ -14,6 +14,28 @@ namespace NeonSling.Runtime.Gameplay
         private float _targetLegAngle;
         private float _targetBodyAngle;
 
+        private SpriteRenderer[] _accentRenderers;
+
+        public void ApplyAccent(Color accent)
+        {
+            if (_accentRenderers == null)
+            {
+                SpriteRenderer[] all = GetComponentsInChildren<SpriteRenderer>(true);
+                var found = new System.Collections.Generic.List<SpriteRenderer>(2);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    string n = all[i].name;
+                    if (n == "NeonBoot" || n == "Headband") found.Add(all[i]);
+                }
+                _accentRenderers = found.ToArray();
+            }
+
+            for (int i = 0; i < _accentRenderers.Length; i++)
+            {
+                if (_accentRenderers[i] != null) _accentRenderers[i].color = accent;
+            }
+        }
+
         public void ResetPose()
         {
             _targetLegAngle = 15f;

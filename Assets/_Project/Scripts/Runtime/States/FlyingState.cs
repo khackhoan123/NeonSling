@@ -39,7 +39,13 @@ namespace NeonSling.Runtime.States
             }
 
             SlingBalanceSO balance = _game.Balance;
-            if (_game.Ball.CurrentSpeed < balance.StopVelocityThreshold)
+            Vector2 vel = _game.Ball.CurrentVelocity;
+            if (SlingCalculator.IsBallBelowStopThreshold(
+                    vel.x,
+                    vel.y,
+                    _game.Ball.IsSettlingOnGround,
+                    balance.StopVelocityThreshold,
+                    balance.GroundedStopVerticalTolerance))
             {
                 _lowVelocityTimer += deltaTime;
                 if (_lowVelocityTimer >= balance.StopConfirmDuration)

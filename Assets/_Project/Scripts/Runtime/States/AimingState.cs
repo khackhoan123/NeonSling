@@ -43,7 +43,7 @@ namespace NeonSling.Runtime.States
             {
                 LaunchCalculation calc = SlingCalculator.CalculateLaunchVelocity(
                     power01,
-                    _game.SaveData.PowerLevel,
+                    _game.GetUpgradeLevel(UpgradeType.Power),
                     balance.BaseLaunchSpeed,
                     balance.PowerSpeedPerLevel,
                     balance.MinPowerRatio,
@@ -57,6 +57,7 @@ namespace NeonSling.Runtime.States
                     _game.Striker.PlayKick();
                 }
                 _game.Ball.Launch(new Vector2(calc.Velocity.X, calc.Velocity.Y), calc.IsPerfect);
+                _game.NotifyRunStarted();
                 _game.TransitionToFlying();
             }
         }

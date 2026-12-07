@@ -1,3 +1,4 @@
+using NeonSling.Core;
 using NeonSling.Runtime.Config;
 using NeonSling.Runtime.Feedback;
 using UnityEngine;
@@ -12,34 +13,59 @@ namespace NeonSling.Runtime.Gameplay
         [SerializeField] private TrailRenderer _trail;
         [SerializeField] private PhysicsMaterial2D _basePhysicsMaterial;
 
+        private SpriteRenderer _spriteRenderer;
         private PhysicsMaterial2D _runtimeMaterial;
         private SlingBalanceSO _balance;
+        private float _boostMultiplier = 1f;
         private bool _isGrounded;
+        private bool _isSettlingOnGround;
+        private float _configuredBounciness = 0.56f;
         private int _mudOverlapCount;
 
+        public bool IsSettlingOnGround => _isSettlingOnGround;
         public float CurrentSpeed => _rb != null ? _rb.linearVelocity.magnitude : 0f;
         public Vector2 CurrentVelocity => _rb != null ? _rb.linearVelocity : Vector2.zero;
+        public float BoostMultiplier => _boostMultiplier;
         public bool IsGrounded => _isGrounded;
 
         private void Awake()
+        {
+            EnsureInitialized();
+        }
+
+        private void EnsureInitialized()
         {
             if (_rb == null) _rb = GetComponent<Rigidbody2D>();
             if (_circleCollider == null) _circleCollider = GetComponent<CircleCollider2D>();
             if (_trail == null) _trail = GetComponentInChildren<TrailRenderer>();
 
-            _runtimeMaterial = _basePhysicsMaterial != null
-                ? new PhysicsMaterial2D("RuntimeBallMat")
-                {
-                    bounciness = _basePhysicsMaterial.bounciness,
-                    friction = _basePhysicsMaterial.friction
-                }
-                : new PhysicsMaterial2D("RuntimeBallMat")
-                {
-                    bounciness = 0.56f,
-                    friction = 0.08f
-                };
+            if (_runtimeMaterial == null)
+            {
+                _runtimeMaterial = _basePhysicsMaterial != null
+                    ? new PhysicsMaterial2D("RuntimeBallMat")
+                    {
+                        bounciness = _basePhysicsMaterial.bounciness,
+                        friction = _basePhysicsMaterial.friction
+                    }
+                    : new PhysicsMaterial2D("RuntimeBallMat")
+                    {
+                        bounciness = 0.56f,
+                        friction = 0.08f
+                    };
+            }
 
-            _circleCollider.sharedMaterial = _runtimeMaterial;
+            if (_circleCollider != null)
+            {
+                _circleCollider.sharedMaterial = _runtimeMaterial;
+            }
+        }
+
+        public void ApplySkin(Color color, Gradient trailGradient)
+        {
+            if (_spriteRenderer == null) _spriteRenderer = GetComponent<SpriteRenderer>();
+            if (_spriteRenderer != null) _spriteRenderer.color = color;
+            if (_trail == null) _trail = GetComponentInChildren<TrailRenderer>();
+            if (_trail != null && trailGradient != null) _trail.colorGradient = trailGradient;
         }
 
         public void ConfigureBalance(SlingBalanceSO balance)
@@ -47,18 +73,27 @@ namespace NeonSling.Runtime.Gameplay
             _balance = balance;
         }
 
-        public void ResetToStart(Vector3 startPosition, float bounciness)
+        public void SetBoostMultiplier(float boostMultiplier)
         {
+            _boostMultiplier = Mathf.Max(0f, boostMultiplier);
+        }
+
+        public void ResetToStart(Vector3 startPosition, float bounciness, float boostMultiplier = 1f)
+        {
+            if (_rb == null || _runtimeMaterial == null)
+            {
+                EnsureInitialized();
+            }
+
             transform.position = startPosition;
             transform.rotation = Quaternion.identity;
+            _boostMultiplier = Mathf.Max(0f, boostMultiplier);
             _isGrounded = false;
+            _isSettlingOnGround = false;
+            _configuredBounciness = bounciness;
             _mudOverlapCount = 0;
 
-            if (_runtimeMaterial != null)
-            {
-                _runtimeMaterial.bounciness = bounciness;
-                _circleCollider.sharedMaterial = _runtimeMaterial;
-            }
+            ApplyBounciness(bounciness);
 
             _rb.bodyType = RigidbodyType2D.Kinematic;
             _rb.gravityScale = _balance != null ? _balance.BallGravityScale : 3.0f;
@@ -74,9 +109,35 @@ namespace NeonSling.Runtime.Gameplay
             }
         }
 
+        private void ApplyBounciness(float bounciness)
+        {
+            if (_runtimeMaterial == null || _circleCollider == null) return;
+
+            _runtimeMaterial.bounciness = bounciness;
+            _circleCollider.sharedMaterial = _runtimeMaterial;
+        }
+
+        private void BeginGroundSettle()
+        {
+            if (_isSettlingOnGround) return;
+
+            _isSettlingOnGround = true;
+            ApplyBounciness(0f);
+        }
+
+        private void EndGroundSettle()
+        {
+            if (!_isSettlingOnGround) return;
+
+            _isSettlingOnGround = false;
+            ApplyBounciness(_configuredBounciness);
+        }
+
         public void Launch(Vector2 velocity, bool isPerfect)
         {
             _isGrounded = false;
+            _isSettlingOnGround = false;
+            ApplyBounciness(_configuredBounciness);
             _mudOverlapCount = 0;
             _rb.bodyType = RigidbodyType2D.Dynamic;
             _rb.gravityScale = _balance != null ? _balance.BallGravityScale : 3.0f;
@@ -99,6 +160,7 @@ namespace NeonSling.Runtime.Gameplay
             _rb.angularVelocity = 0f;
             _rb.bodyType = RigidbodyType2D.Kinematic;
             _isGrounded = false;
+            _isSettlingOnGround = false;
             _mudOverlapCount = 0;
 
             if (_trail != null)
@@ -111,9 +173,13 @@ namespace NeonSling.Runtime.Gameplay
         {
             if (_rb.bodyType != RigidbodyType2D.Dynamic) return;
 
+            EndGroundSettle();
+            float scaledSpeedAdd = speedAdd * _boostMultiplier;
+            float scaledUpwardLift = upwardLift * _boostMultiplier;
+
             Vector2 vel = _rb.linearVelocity;
-            vel.x += speedAdd;
-            vel.y = Mathf.Max(vel.y + upwardLift, upwardLift);
+            vel.x += scaledSpeedAdd;
+            vel.y = Mathf.Max(vel.y + scaledUpwardLift, scaledUpwardLift);
             _rb.linearVelocity = vel;
             _rb.angularVelocity = -vel.x * 55f;
 
@@ -124,9 +190,13 @@ namespace NeonSling.Runtime.Gameplay
         {
             if (_rb.bodyType != RigidbodyType2D.Dynamic) return;
 
+            EndGroundSettle();
+            float scaledUpwardSpeed = upwardSpeed * _boostMultiplier;
+            float scaledForwardBoost = forwardBoost * _boostMultiplier;
+
             Vector2 vel = _rb.linearVelocity;
-            vel.x = Mathf.Max(vel.x + forwardBoost, forwardBoost * 1.4f);
-            vel.y = Mathf.Max(vel.y, upwardSpeed);
+            vel.x = Mathf.Max(vel.x + scaledForwardBoost, scaledForwardBoost * 1.4f);
+            vel.y = Mathf.Max(vel.y, scaledUpwardSpeed);
             _rb.linearVelocity = vel;
             _isGrounded = false;
 
@@ -170,11 +240,23 @@ namespace NeonSling.Runtime.Gameplay
                 }
 
                 vel.x = Mathf.MoveTowards(vel.x, 0f, drag * Time.fixedDeltaTime);
+
+                if (SlingCalculator.ShouldEnterGroundSettle(
+                        vel.x, vel.y, _balance.BrakeVelocityThreshold, _balance.GroundSettleVerticalThreshold))
+                {
+                    BeginGroundSettle();
+                    if (vel.y > 0f) vel.y = 0f;
+                }
+
                 _rb.linearVelocity = vel;
                 _rb.angularVelocity = -vel.x * 65f;
             }
             else
             {
+                if (_isSettlingOnGround && Mathf.Abs(vel.y) > _balance.GroundedStopVerticalTolerance)
+                {
+                    EndGroundSettle();
+                }
                 _rb.angularVelocity = -vel.x * 35f;
             }
 
@@ -193,6 +275,22 @@ namespace NeonSling.Runtime.Gameplay
 
             _isGrounded = true;
             float impactSpeed = collision.relativeVelocity.magnitude;
+
+            if (_balance != null && _rb.bodyType == RigidbodyType2D.Dynamic)
+            {
+                Vector2 v = _rb.linearVelocity;
+                float dampedY = SlingCalculator.DampGroundBounceVertical(
+                    v.x,
+                    v.y,
+                    _balance.BrakeVelocityThreshold,
+                    _balance.GroundSettleVerticalThreshold,
+                    _balance.LowSpeedBounceDamping,
+                    out bool settle);
+                v.y = dampedY;
+                _rb.linearVelocity = v;
+                if (settle) BeginGroundSettle();
+            }
+
             if (impactSpeed > 1.8f)
             {
                 Vector3 point = collision.contactCount > 0

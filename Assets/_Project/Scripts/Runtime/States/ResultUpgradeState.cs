@@ -15,15 +15,14 @@ namespace NeonSling.Runtime.States
 
         public void Enter()
         {
-            _game.CompleteRunAndSave(out int earnedCoins, out bool isNewBest);
+            _game.CompleteRunAndSave(out int _, out bool isNewBest);
             GameEvents.RaiseRunFinished(_game.CurrentDistance, isNewBest);
 
-            _game.UpgradePanel.SetVisible(true);
-            _game.UpgradePanel.RefreshSummary(
-                _game.CurrentDistance,
-                _game.SaveData.BestDistance,
-                earnedCoins,
-                isNewBest);
+            if (_game.UpgradePanel != null)
+            {
+                _game.UpgradePanel.SetVisible(true);
+            }
+            _game.RefreshResultSummaryUI(isNewBest);
             _game.RefreshUpgradeUI();
         }
 

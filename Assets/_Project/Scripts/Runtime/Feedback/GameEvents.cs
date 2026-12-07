@@ -16,6 +16,9 @@ namespace NeonSling.Runtime.Feedback
         public static event Action<Vector3, string> OnObstacleHit;
         public static event Action<float, bool> OnRunFinished;
         public static event Action OnUpgraded;
+        public static event Action<int> OnRunCoinsDoubled;
+        public static event Action<string> OnSkinUnlocked;
+        public static event Action<string> OnSkinEquipped;
 
         public static void RaiseBallLaunched(Vector3 position, bool isPerfect, float launchSpeed)
             => OnBallLaunched?.Invoke(position, isPerfect, launchSpeed);
@@ -41,6 +44,15 @@ namespace NeonSling.Runtime.Feedback
         public static void RaiseUpgraded()
             => OnUpgraded?.Invoke();
 
+        public static void RaiseRunCoinsDoubled(int bonusCoins)
+            => OnRunCoinsDoubled?.Invoke(bonusCoins);
+
+        public static void RaiseSkinUnlocked(string skinId)
+            => OnSkinUnlocked?.Invoke(skinId);
+
+        public static void RaiseSkinEquipped(string skinId)
+            => OnSkinEquipped?.Invoke(skinId);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ClearAll()
         {
@@ -52,6 +64,9 @@ namespace NeonSling.Runtime.Feedback
             OnObstacleHit = null;
             OnRunFinished = null;
             OnUpgraded = null;
+            OnRunCoinsDoubled = null;
+            OnSkinUnlocked = null;
+            OnSkinEquipped = null;
         }
     }
 }
