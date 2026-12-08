@@ -153,6 +153,7 @@ namespace NeonSling.Editor
 
             modifiedCount += PatchPhase2(scene);
             modifiedCount += PatchPhase3CyberLauncherAndVisuals(scene, balance);
+            modifiedCount += NeonSlingPhase4UiBuilder.PatchPhase4UiInScene(scene);
 
             if (modifiedCount > 0)
             {
@@ -264,8 +265,7 @@ namespace NeonSling.Editor
             CosmeticCatalogSO catalog = EnsureCosmeticAssets();
 
             GameManager gm = Object.FindAnyObjectByType<GameManager>(FindObjectsInactive.Include);
-            UpgradePanelView panel = Object.FindAnyObjectByType<UpgradePanelView>(FindObjectsInactive.Include);
-            if (gm == null || panel == null) return 0;
+            if (gm == null) return 0;
 
             var gmSo = new SerializedObject(gm);
             SerializedProperty catalogProp = gmSo.FindProperty("_cosmeticCatalog");
@@ -273,64 +273,6 @@ namespace NeonSling.Editor
             {
                 Undo.RecordObject(gm, "Bind Cosmetic Catalog");
                 catalogProp.objectReferenceValue = catalog;
-                gmSo.ApplyModifiedProperties();
-                EditorUtility.SetDirty(gm);
-                changes++;
-            }
-
-            var panelSo = new SerializedObject(panel);
-            SerializedProperty boostBtnProp = panelSo.FindProperty("_boostButton");
-            var powerBtn = panelSo.FindProperty("_powerButton").objectReferenceValue as Button;
-            if (boostBtnProp != null && boostBtnProp.objectReferenceValue == null && powerBtn != null)
-            {
-                Undo.RecordObject(panel, "Add Phase 2 Upgrade Panel Buttons");
-
-                var panelRt = (RectTransform)panel.transform;
-                panelRt.sizeDelta = new Vector2(880f, 1400f);
-
-                MoveButton(powerBtn, 300f);
-                MoveButton(panelSo.FindProperty("_bounceButton").objectReferenceValue as Button, 160f);
-                MoveButton(panelSo.FindProperty("_incomeButton").objectReferenceValue as Button, -120f);
-                MoveButton(panelSo.FindProperty("_playAgainButton").objectReferenceValue as Button, -550f);
-
-                Button boost = CloneButton(powerBtn, "BoostUpgradeBtn", "BOOST Lv.1\n25 C", 20f, new Color(0.9f, 0.2f, 0.55f));
-                Button x2 = CloneButton(powerBtn, "DoubleCoinsBtn", "WATCH AD x2", -260f, new Color(0.95f, 0.75f, 0.15f));
-                Button shop = CloneButton(powerBtn, "ShopBtn", "SHOP", -400f, new Color(0.2f, 0.65f, 0.75f));
-
-                boostBtnProp.objectReferenceValue = boost;
-                panelSo.FindProperty("_boostLabel").objectReferenceValue = boost.GetComponentInChildren<TMP_Text>(true);
-                panelSo.FindProperty("_doubleCoinsButton").objectReferenceValue = x2;
-                panelSo.FindProperty("_doubleCoinsLabel").objectReferenceValue = x2.GetComponentInChildren<TMP_Text>(true);
-                panelSo.FindProperty("_shopButton").objectReferenceValue = shop;
-                panelSo.ApplyModifiedProperties();
-                EditorUtility.SetDirty(panel);
-                changes++;
-            }
-
-            gmSo.Update();
-            SerializedProperty shopProp = gmSo.FindProperty("_shop");
-            if (shopProp != null && shopProp.objectReferenceValue == null)
-            {
-                Transform canvas = panel.transform.parent;
-                var go = new GameObject("ShopPanel", typeof(RectTransform), typeof(Image));
-                Undo.RegisterCreatedObjectUndo(go, "Create ShopPanel");
-                go.transform.SetParent(canvas, false);
-                var rt = (RectTransform)go.transform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(900f, 1500f);
-                go.GetComponent<Image>().color = new Color(0.04f, 0.06f, 0.15f, 0.98f);
-
-                var view = go.AddComponent<ShopPanelView>();
-                var font = panel.GetComponentInChildren<TMP_Text>(true);
-                if (font != null)
-                {
-                    var viewSo = new SerializedObject(view);
-                    viewSo.FindProperty("_font").objectReferenceValue = font.font;
-                    viewSo.ApplyModifiedProperties();
-                }
-
-                go.SetActive(false);
-                shopProp.objectReferenceValue = view;
                 gmSo.ApplyModifiedProperties();
                 EditorUtility.SetDirty(gm);
                 changes++;
@@ -418,16 +360,8 @@ namespace NeonSling.Editor
                 }
             }
 
-            // 5. Wire UI Icons onto HUD (coin icon + sound toggle icon) and UpgradePanel buttons
-            if (hud != null)
-            {
-                changes += PatchHudIcons(hud);
-            }
-            if (upgradePanel != null)
-            {
-                changes += PatchUpgradePanelIcons(upgradePanel);
-            }
-
+            // 5. Phase 4 UI Prefabs (HUDPanel, PowerMeterPanel, ResultUpgradePanel, ShopPanel, AdOverlayPanel)
+            //    own all UI icons & 9-slice layouts; legacy Phase 3 icon injection is superseded.
             return changes;
         }
 

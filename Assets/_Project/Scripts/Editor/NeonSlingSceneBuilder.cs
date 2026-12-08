@@ -28,9 +28,37 @@ namespace NeonSling.Editor
         private const string MainScenePath = ScenesDir + "/Main.unity";
         private const string BalanceAssetPath = ResourcesDir + "/SlingBalanceConfig.asset";
 
-        [MenuItem("Tools/NeonSling/Build Complete Scene")]
+        private const string LockedMenuPath = "Tools/NeonSling/Danger Zone (Locked)/[LEGACY] Rebuild Complete Scene From Scratch";
+
+        // Locked whenever Main.unity already exists so nobody can accidentally wipe Phase 4 UI Prefabs or scene edits.
+        [MenuItem(LockedMenuPath, true, 999)]
+        private static bool ValidateBuildCompleteScene()
+        {
+            return !File.Exists(MainScenePath);
+        }
+
+        [MenuItem(LockedMenuPath, false, 999)]
         public static void BuildCompleteScene()
         {
+            if (File.Exists(MainScenePath))
+            {
+                Debug.LogWarning(
+                    "[NeonSling] BuildCompleteScene is LOCKED because Main.unity already exists. " +
+                    "Use 'Tools/NeonSling/Patch Main Scene References (Safe In-Place)' or " +
+                    "'Tools/NeonSling/Rebuild Phase 4 UI Prefabs & Patch Main Scene' instead.");
+
+                if (!Application.isBatchMode)
+                {
+                    EditorUtility.DisplayDialog(
+                        "NeonSling Scene Builder Locked",
+                        "Main.unity already exists and contains Phase 4 UI Prefabs.\n\n" +
+                        "To prevent accidental data loss, full scene rebuild is locked.\n" +
+                        "Use 'Tools/NeonSling/Patch Main Scene References (Safe In-Place)' instead.",
+                        "OK");
+                }
+                return;
+            }
+
             EnsureDirectories();
 
             TMP_FontAsset fontAsset = ResolveFontAsset();
