@@ -10,6 +10,8 @@ namespace NeonSling.Runtime.States
         private readonly GameManager _game;
         private float _lowVelocityTimer;
         private float _elapsedFlightTime;
+        private float _bestAtRunStart;
+        private bool _newRecordNotified;
 
         public FlyingState(GameManager game)
         {
@@ -20,6 +22,8 @@ namespace NeonSling.Runtime.States
         {
             _lowVelocityTimer = 0f;
             _elapsedFlightTime = 0f;
+            _bestAtRunStart = _game.SaveData.BestDistance;
+            _newRecordNotified = false;
         }
 
         public void Tick(float deltaTime)
@@ -29,6 +33,12 @@ namespace NeonSling.Runtime.States
             float ballX = _game.Ball.transform.position.x;
             float distance = Mathf.Max(0f, ballX - _game.StartPosition.x);
             _game.UpdateRunDistance(distance);
+
+            if (!_newRecordNotified && _bestAtRunStart > 0.5f && distance > _bestAtRunStart)
+            {
+                _newRecordNotified = true;
+                _game.NotifyNewRecordCrossed();
+            }
 
             _game.Ground.UpdateGround(ballX);
             _game.Spawner.UpdateSpawning(ballX);

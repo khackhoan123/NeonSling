@@ -28,6 +28,7 @@ namespace NeonSling.Runtime.Gameplay
         [SerializeField] private PowerMeterView _powerMeter;
         [SerializeField] private UpgradePanelView _upgradePanel;
         [SerializeField] private ShopPanelView _shop;
+        [SerializeField] private AdSimulationOverlay _adOverlay;
 
         [Header("Spawn")]
         [SerializeField] private Vector3 _startPosition = new Vector3(0f, -2.55f, 0f);
@@ -58,6 +59,7 @@ namespace NeonSling.Runtime.Gameplay
         public InfiniteGround Ground => _ground;
         public WorldSpawner Spawner => _spawner;
         public InputReader Input => _input;
+        public HudView Hud => _hud;
         public PowerMeterView PowerMeter => _powerMeter;
         public UpgradePanelView UpgradePanel => _upgradePanel;
         public Vector3 StartPosition => _startPosition;
@@ -136,6 +138,20 @@ namespace NeonSling.Runtime.Gameplay
             {
                 _shop.Bind(this);
             }
+
+            if (_hud != null)
+            {
+                _hud.BindShopButton(OpenShop);
+            }
+
+            if (_adOverlay == null)
+            {
+                _adOverlay = FindAnyObjectByType<AdSimulationOverlay>(FindObjectsInactive.Include);
+            }
+            if (_adOverlay != null && _adsService is MockRewardedAdsService mockAds)
+            {
+                _adOverlay.Bind(mockAds);
+            }
         }
 
         private void Start()
@@ -150,7 +166,7 @@ namespace NeonSling.Runtime.Gameplay
             if (_hud != null)
             {
                 _hud.SetBestDistance(_saveData.BestDistance);
-                _hud.SetCoins(_wallet.Coins);
+                _hud.SetCoins(_wallet.Coins, instant: true);
             }
             ApplyEquippedSkins();
             _fsm.ChangeState(_aimingState);
@@ -221,6 +237,15 @@ namespace NeonSling.Runtime.Gameplay
                 _hud.SetDistance(0f);
                 _hud.SetBestDistance(_saveData.BestDistance);
                 _hud.SetCoins(_wallet.Coins);
+                _hud.ResetNewRecordBanner();
+            }
+        }
+
+        public void NotifyNewRecordCrossed()
+        {
+            if (_hud != null)
+            {
+                _hud.TriggerNewRecordBanner();
             }
         }
 
@@ -446,7 +471,7 @@ namespace NeonSling.Runtime.Gameplay
         {
             if (_upgradePanel == null) return;
 
-            _upgradePanel.RefreshUpgrades(_wallet.Coins, _upgradeService);
+            _upgradePanel.RefreshUpgrades(_wallet.Coins, _upgradeService, _balance);
 
             if (_runRewardTracker != null)
             {

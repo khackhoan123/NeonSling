@@ -42,6 +42,18 @@ namespace NeonSling.Runtime.Services
 
         public bool IsShowingAd => _isShowingAd;
 
+        public float RemainingWatchSeconds => _isShowingAd ? Mathf.Max(0f, _remainingWatchSeconds) : 0f;
+
+        public float NormalizedProgress
+        {
+            get
+            {
+                if (!_isShowingAd) return 0f;
+                if (_simulatedWatchSeconds <= 0.0001f) return 1f;
+                return Mathf.Clamp01(1f - (_remainingWatchSeconds / _simulatedWatchSeconds));
+            }
+        }
+
         public bool IsRewardedAdReady => _adInventoryAvailable && !_isShowingAd;
 
         public void ShowRewardedAd(string placement, Action<bool> onCompleted)

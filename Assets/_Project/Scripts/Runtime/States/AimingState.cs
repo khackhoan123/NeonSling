@@ -21,8 +21,12 @@ namespace NeonSling.Runtime.States
             _game.PrepareRun();
             _game.PowerMeter.SetVisible(true);
             _game.PowerMeter.SetPerfectWindow(_game.Balance.PerfectMin, _game.Balance.PerfectMax);
-            _game.PowerMeter.SetPrompt("TAP TO LAUNCH!");
+            _game.PowerMeter.SetPrompt("TAP TO FIRE!");
             _game.UpgradePanel.SetVisible(false);
+            if (_game.Hud != null)
+            {
+                _game.Hud.SetSkinsButtonVisible(true);
+            }
         }
 
         public void Tick(float deltaTime)
@@ -85,6 +89,10 @@ namespace NeonSling.Runtime.States
         public void Exit()
         {
             _game.PowerMeter.SetVisible(false);
+            if (_game.Hud != null)
+            {
+                _game.Hud.SetSkinsButtonVisible(false);
+            }
         }
     }
 }

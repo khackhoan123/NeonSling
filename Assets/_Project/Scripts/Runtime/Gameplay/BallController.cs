@@ -15,6 +15,7 @@ namespace NeonSling.Runtime.Gameplay
 
         private SpriteRenderer _spriteRenderer;
         private PhysicsMaterial2D _runtimeMaterial;
+        private PhysicsMaterial2D _zeroBounceMaterial;
         private SlingBalanceSO _balance;
         private float _boostMultiplier = 1f;
         private bool _isGrounded;
@@ -52,6 +53,15 @@ namespace NeonSling.Runtime.Gameplay
                         bounciness = 0.56f,
                         friction = 0.08f
                     };
+            }
+
+            if (_zeroBounceMaterial == null)
+            {
+                _zeroBounceMaterial = new PhysicsMaterial2D("RuntimeBallZeroBounceMat")
+                {
+                    bounciness = 0f,
+                    friction = 0.45f
+                };
             }
 
             if (_circleCollider != null)
@@ -131,7 +141,16 @@ namespace NeonSling.Runtime.Gameplay
         {
             if (_runtimeMaterial == null || _circleCollider == null) return;
 
+            if (bounciness <= 0.0001f && _zeroBounceMaterial != null)
+            {
+                // Switching to a distinct PhysicsMaterial2D reference forces Box2D to update fixture restitution immediately.
+                _circleCollider.sharedMaterial = _zeroBounceMaterial;
+                return;
+            }
+
             _runtimeMaterial.bounciness = bounciness;
+            // Re-assign via null -> _runtimeMaterial so Unity/Box2D always refreshes the fixture when bounciness changes.
+            _circleCollider.sharedMaterial = null;
             _circleCollider.sharedMaterial = _runtimeMaterial;
         }
 
@@ -249,7 +268,15 @@ namespace NeonSling.Runtime.Gameplay
 
             Vector2 vel = _rb.linearVelocity;
 
-            if (_isGrounded)
+            if (_isSettlingOnGround)
+            {
+                // Keep settled ball glued to the pitch so Box2D depenetration cannot micro-bounce it forever.
+                if (vel.y > 0f) vel.y = 0f;
+                vel.x = Mathf.MoveTowards(vel.x, 0f, _balance.BrakeDeceleration * Time.fixedDeltaTime);
+                _rb.linearVelocity = vel;
+                _rb.angularVelocity = -vel.x * 65f;
+            }
+            else if (_isGrounded)
             {
                 float drag = _balance.GroundedRollingDrag;
                 if (Mathf.Abs(vel.x) < _balance.BrakeVelocityThreshold && Mathf.Abs(vel.y) < 1.25f)
@@ -271,10 +298,6 @@ namespace NeonSling.Runtime.Gameplay
             }
             else
             {
-                if (_isSettlingOnGround && Mathf.Abs(vel.y) > _balance.GroundedStopVerticalTolerance)
-                {
-                    EndGroundSettle();
-                }
                 _rb.angularVelocity = -vel.x * 35f;
             }
 

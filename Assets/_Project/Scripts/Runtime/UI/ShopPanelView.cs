@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using NeonSling.Core;
+using NeonSling.Runtime.Config;
 using NeonSling.Runtime.Gameplay;
 using TMPro;
 using UnityEngine;
@@ -8,222 +10,317 @@ using UnityEngine.UI;
 namespace NeonSling.Runtime.UI
 {
     /// <summary>
-    /// 2-tab cosmetic shop (Balls / Launchers). The row list is data-driven from CosmeticShopService,
-    /// so new skin assets appear automatically without touching this view. UI is built lazily in code.
+    /// 2-Tab ("BALLS" | "SLINGS") Mobile 9:16 Cosmetic Shop Popup:
+    /// - Full-screen dark scrim + smooth C# AnimationCurve pop-in
+    /// - Smooth tab switching between BALLS and SLINGS
+    /// - Pre-built 2x2 grid of 4 Skin Cards (zero runtime Instantiate/Destroy)
+    /// - Shows Skin PNG preview, name, status/action (EQUIPPED / EQUIP / Coin Price / WATCH AD)
+    /// - Selecting EQUIP immediately updates the ball or sling skin at the starting line!
     /// </summary>
     public sealed class ShopPanelView : MonoBehaviour
     {
-        [SerializeField] private TMP_FontAsset _font;
+        [Serializable]
+        public struct ShopCardSlot
+        {
+            public GameObject Root;
+            public Image CardBackground;
+            public Image EquippedGlow;
+            public Image PreviewImage;
+            public TMP_Text NameText;
+            public TMP_Text SubStatusText;
+            public Button ActionButton;
+            public Image ActionBackground;
+            public Image ActionIcon;
+            public TMP_Text ActionLabel;
+        }
 
-        private static readonly Color TabActive = new Color(0.15f, 0.75f, 1f, 1f);
-        private static readonly Color TabIdle = new Color(0.16f, 0.2f, 0.34f, 1f);
-        private static readonly Color RowColor = new Color(0.1f, 0.14f, 0.28f, 1f);
-        private static readonly Color ActionColor = new Color(0.14f, 0.7f, 0.5f, 1f);
+        [Header("Root & Animation")]
+        [SerializeField] private GameObject _root;
+        [SerializeField] private CanvasGroup _scrimCanvasGroup;
+        [SerializeField] private RectTransform _cardTransform;
+        [SerializeField] private AnimationCurve _popInCurve = new AnimationCurve(
+            new Keyframe(0f, 0.78f, 0f, 3.0f),
+            new Keyframe(0.70f, 1.03f, 0f, 0f),
+            new Keyframe(1f, 1f, 0f, 0f));
+        [SerializeField] private float _popInDuration = 0.24f;
 
-        private readonly List<GameObject> _rows = new List<GameObject>(8);
+        [Header("Header & Tabs")]
+        [SerializeField] private TMP_Text _coinsText;
+        [SerializeField] private Button _ballsTabButton;
+        [SerializeField] private Image _ballsTabBg;
+        [SerializeField] private TMP_Text _ballsTabLabel;
+        [SerializeField] private Button _slingsTabButton;
+        [SerializeField] private Image _slingsTabBg;
+        [SerializeField] private TMP_Text _slingsTabLabel;
+        [SerializeField] private Button _closeButton;
+
+        [Header("2x2 Skin Grid Slots (4 items per tab)")]
+        [SerializeField] private ShopCardSlot[] _cardSlots;
+
+        [Header("Action Icons")]
+        [SerializeField] private Sprite _coinIconSprite;
+        [SerializeField] private Sprite _adIconSprite;
+
+        // MASTER.md Dark-Mode High-Contrast Tokens (>= 4.5:1)
+        private static readonly Color TabActiveBg = new Color(0.145f, 0.388f, 0.922f, 1f);        // #2563EB
+        private static readonly Color TabIdleBg = new Color(0.098f, 0.129f, 0.204f, 1f);          // #192134
+        private static readonly Color TabActiveText = Color.white;
+        private static readonly Color TabIdleText = new Color(0.580f, 0.639f, 0.722f, 1f);        // #94A3B8
+
+        private static readonly Color EquippedBg = new Color(0.133f, 0.773f, 0.369f, 0.22f);
+        private static readonly Color EquippedText = new Color(0.28f, 0.95f, 0.56f, 1f);
+        private static readonly Color EquippedGlowColor = new Color(0.133f, 0.773f, 0.369f, 0.92f);
+        private static readonly Color IdleGlowColor = new Color(1f, 1f, 1f, 0.08f);
+
+        private static readonly Color EquipBtnBg = new Color(0.145f, 0.388f, 0.922f, 1f);         // #2563EB
+        private static readonly Color BuyAffordableBg = new Color(0.133f, 0.773f, 0.369f, 1f);    // #22C55E
+        private static readonly Color BuyLockedBg = new Color(0.20f, 0.24f, 0.33f, 1f);
+        private static readonly Color WatchAdBg = new Color(0.980f, 0.800f, 0.082f, 1f);          // Gold
+        private static readonly Color DarkText = new Color(0.059f, 0.090f, 0.165f, 1f);           // #0F172A
+        private static readonly Color MutedText = new Color(0.580f, 0.639f, 0.722f, 1f);          // #94A3B8
 
         private GameManager _game;
         private CosmeticCategory _tab = CosmeticCategory.Ball;
-        private RectTransform _content;
-        private TMP_Text _coinsText;
-        private Image _ballTabImage;
-        private Image _launcherTabImage;
-        private bool _built;
+        private bool _isBound;
+        private bool _isPoppingIn;
+        private float _popElapsed;
 
         public void Bind(GameManager game)
         {
             _game = game;
+            if (_isBound) return;
+            _isBound = true;
+
+            if (_ballsTabButton != null)
+            {
+                _ballsTabButton.onClick.RemoveAllListeners();
+                _ballsTabButton.onClick.AddListener(() => SelectTab(CosmeticCategory.Ball));
+            }
+
+            if (_slingsTabButton != null)
+            {
+                _slingsTabButton.onClick.RemoveAllListeners();
+                _slingsTabButton.onClick.AddListener(() => SelectTab(CosmeticCategory.Launcher));
+            }
+
+            if (_closeButton != null)
+            {
+                _closeButton.onClick.RemoveAllListeners();
+                _closeButton.onClick.AddListener(Hide);
+            }
         }
 
         public void Show()
         {
-            EnsureBuilt();
-            gameObject.SetActive(true);
+            GameObject target = _root != null ? _root : gameObject;
+            target.SetActive(true);
             transform.SetAsLastSibling();
+
+            _isPoppingIn = true;
+            _popElapsed = 0f;
+            if (_scrimCanvasGroup != null) _scrimCanvasGroup.alpha = 0f;
+            if (_cardTransform != null) _cardTransform.localScale = Vector3.one * 0.78f;
+
             Refresh();
         }
 
         public void Hide()
         {
-            gameObject.SetActive(false);
+            _isPoppingIn = false;
+            GameObject target = _root != null ? _root : gameObject;
+            target.SetActive(false);
         }
 
-        public void Refresh()
+        public void SelectTab(CosmeticCategory tab)
         {
-            if (!_built || _game == null || _game.Cosmetics == null) return;
-
-            _coinsText.text = $"COINS: {_game.Wallet.Coins}";
-            _ballTabImage.color = _tab == CosmeticCategory.Ball ? TabActive : TabIdle;
-            _launcherTabImage.color = _tab == CosmeticCategory.Launcher ? TabActive : TabIdle;
-
-            for (int i = 0; i < _rows.Count; i++)
-            {
-                Destroy(_rows[i]);
-            }
-            _rows.Clear();
-
-            IReadOnlyList<CosmeticDefinition> items = _game.Cosmetics.GetItemsByCategory(_tab);
-            for (int i = 0; i < items.Count; i++)
-            {
-                BuildRow(items[i]);
-            }
-        }
-
-        private void SelectTab(CosmeticCategory tab)
-        {
+            if (_tab == tab) return;
             _tab = tab;
             Refresh();
         }
 
-        private void BuildRow(CosmeticDefinition def)
+        public void Refresh()
+        {
+            if (_game == null || _game.Cosmetics == null) return;
+
+            if (_coinsText != null && _game.Wallet != null)
+            {
+                _coinsText.SetText("{0:0}", _game.Wallet.Coins);
+            }
+
+            bool isBalls = _tab == CosmeticCategory.Ball;
+            if (_ballsTabBg != null) _ballsTabBg.color = isBalls ? TabActiveBg : TabIdleBg;
+            if (_ballsTabLabel != null) _ballsTabLabel.color = isBalls ? TabActiveText : TabIdleText;
+            if (_slingsTabBg != null) _slingsTabBg.color = !isBalls ? TabActiveBg : TabIdleBg;
+            if (_slingsTabLabel != null) _slingsTabLabel.color = !isBalls ? TabActiveText : TabIdleText;
+
+            if (_cardSlots == null || _cardSlots.Length == 0) return;
+
+            IReadOnlyList<CosmeticDefinition> items = _game.Cosmetics.GetItemsByCategory(_tab);
+            for (int i = 0; i < _cardSlots.Length; i++)
+            {
+                ShopCardSlot slot = _cardSlots[i];
+                if (i >= items.Count)
+                {
+                    if (slot.Root != null) slot.Root.SetActive(false);
+                    continue;
+                }
+
+                if (slot.Root != null) slot.Root.SetActive(true);
+                BindCardSlot(slot, items[i]);
+            }
+        }
+
+        private void BindCardSlot(ShopCardSlot slot, CosmeticDefinition def)
         {
             CosmeticShopService shop = _game.Cosmetics;
-            RectTransform row = NewRect("Row_" + def.Id, _content);
-            Image bg = row.gameObject.AddComponent<Image>();
-            bg.color = RowColor;
-            LayoutElement le = row.gameObject.AddComponent<LayoutElement>();
-            le.preferredHeight = 130f;
-            _rows.Add(row.gameObject);
-
-            string status;
-            if (shop.IsEquipped(def.Id)) status = "Equipped";
-            else if (shop.IsUnlocked(def.Id)) status = "Owned";
-            else if (def.UnlockMethod == UnlockMethod.Coins) status = $"{def.CoinCost} coins";
-            else status = $"Watch ads {shop.GetAdProgress(def.Id)}/{def.RequiredAds}";
-
-            Sprite skinIcon = null;
-            Color iconTint = Color.white;
-            if (_game.CosmeticCatalog != null && _game.CosmeticCatalog.TryGetSkin(def.Id, out NeonSling.Runtime.Config.CosmeticSkinSO skinSo))
-            {
-                skinIcon = skinSo.Icon != null ? skinSo.Icon : skinSo.PrimarySprite;
-                iconTint = skinSo.PrimaryColor;
-            }
-
-            float textMinX = 0f;
-            if (skinIcon != null)
-            {
-                RectTransform iconRt = NewRect("Icon", row);
-                Image iconImg = iconRt.gameObject.AddComponent<Image>();
-                iconImg.sprite = skinIcon;
-                iconImg.color = iconTint;
-                iconImg.preserveAspect = true;
-                iconImg.raycastTarget = false;
-                Stretch(iconRt, new Vector2(0.02f, 0.12f), new Vector2(0.18f, 0.88f), Vector2.zero, Vector2.zero);
-                textMinX = 0.19f;
-            }
-
-            TMP_Text name = NewText(row, "Name", $"{def.DisplayName}\n<size=60%>{status}</size>", 36, TextAlignmentOptions.Left);
-            Stretch(name.rectTransform, new Vector2(textMinX, 0f), new Vector2(0.62f, 1f), new Vector2(textMinX > 0f ? 8f : 24f, 0f), Vector2.zero);
-
-            string label;
-            bool interactable;
-            UnityEngine.Events.UnityAction action;
             string id = def.Id;
+            bool isEquipped = shop.IsEquipped(id);
+            bool isUnlocked = shop.IsUnlocked(id);
 
-            if (shop.IsEquipped(id))
+            if (slot.NameText != null)
             {
-                label = "EQUIPPED"; interactable = false; action = null;
+                slot.NameText.text = def.DisplayName.ToUpperInvariant();
             }
-            else if (shop.IsUnlocked(id))
+
+            if (slot.PreviewImage != null)
             {
-                label = "EQUIP"; interactable = true;
-                action = () => { _game.TryEquipSkin(id); Refresh(); };
+                Sprite preview = null;
+                Color tint = Color.white;
+                if (_game.CosmeticCatalog != null &&
+                    _game.CosmeticCatalog.TryGetSkin(id, out CosmeticSkinSO skinSo))
+                {
+                    preview = skinSo.PrimarySprite != null ? skinSo.PrimarySprite : skinSo.Icon;
+                    tint = skinSo.PrimarySprite != null ? Color.white : skinSo.PrimaryColor;
+                }
+
+                slot.PreviewImage.sprite = preview;
+                slot.PreviewImage.color = preview != null ? tint : Color.clear;
+                slot.PreviewImage.preserveAspect = true;
+            }
+
+            if (slot.EquippedGlow != null)
+            {
+                slot.EquippedGlow.color = isEquipped ? EquippedGlowColor : IdleGlowColor;
+            }
+
+            if (slot.SubStatusText != null)
+            {
+                if (isEquipped) slot.SubStatusText.text = "ACTIVE";
+                else if (isUnlocked) slot.SubStatusText.text = "OWNED";
+                else if (def.UnlockMethod == UnlockMethod.Coins) slot.SubStatusText.text = "UNLOCK WITH COINS";
+                else slot.SubStatusText.text = $"ADS {shop.GetAdProgress(id)}/{def.RequiredAds}";
+            }
+
+            if (slot.ActionButton == null) return;
+            slot.ActionButton.onClick.RemoveAllListeners();
+
+            if (isEquipped)
+            {
+                slot.ActionButton.interactable = false;
+                if (slot.ActionBackground != null) slot.ActionBackground.color = EquippedBg;
+                if (slot.ActionLabel != null)
+                {
+                    slot.ActionLabel.text = "EQUIPPED";
+                    slot.ActionLabel.color = EquippedText;
+                }
+                SetSlotActionIcon(slot.ActionIcon, null);
+            }
+            else if (isUnlocked)
+            {
+                slot.ActionButton.interactable = true;
+                if (slot.ActionBackground != null) slot.ActionBackground.color = EquipBtnBg;
+                if (slot.ActionLabel != null)
+                {
+                    slot.ActionLabel.text = "EQUIP";
+                    slot.ActionLabel.color = Color.white;
+                }
+                SetSlotActionIcon(slot.ActionIcon, null);
+                slot.ActionButton.onClick.AddListener(() =>
+                {
+                    _game.TryEquipSkin(id);
+                    Refresh();
+                });
             }
             else if (def.UnlockMethod == UnlockMethod.Coins)
             {
-                label = $"BUY {def.CoinCost}C";
-                interactable = _game.Wallet.CanAfford(def.CoinCost);
-                action = () => { _game.TryUnlockSkinWithCoins(id); Refresh(); };
+                bool canAfford = _game.Wallet != null && _game.Wallet.CanAfford(def.CoinCost);
+                slot.ActionButton.interactable = canAfford;
+                if (slot.ActionBackground != null) slot.ActionBackground.color = canAfford ? BuyAffordableBg : BuyLockedBg;
+                if (slot.ActionLabel != null)
+                {
+                    slot.ActionLabel.text = def.CoinCost.ToString();
+                    slot.ActionLabel.color = canAfford ? DarkText : MutedText;
+                }
+                SetSlotActionIcon(slot.ActionIcon, _coinIconSprite);
+                slot.ActionButton.onClick.AddListener(() =>
+                {
+                    if (_game.TryUnlockSkinWithCoins(id))
+                    {
+                        _game.TryEquipSkin(id);
+                    }
+                    Refresh();
+                });
             }
             else
             {
-                label = "WATCH AD";
-                interactable = _game.Ads != null && _game.Ads.IsRewardedAdReady;
-                action = () => _game.TryWatchAdForSkin(id, (ok, unlocked) => Refresh());
+                bool ready = _game.Ads != null && _game.Ads.IsRewardedAdReady;
+                slot.ActionButton.interactable = ready;
+                if (slot.ActionBackground != null) slot.ActionBackground.color = ready ? WatchAdBg : BuyLockedBg;
+                if (slot.ActionLabel != null)
+                {
+                    slot.ActionLabel.text = $"WATCH AD ({shop.GetAdProgress(id)}/{def.RequiredAds})";
+                    slot.ActionLabel.color = ready ? DarkText : MutedText;
+                }
+                SetSlotActionIcon(slot.ActionIcon, _adIconSprite);
+                slot.ActionButton.onClick.AddListener(() =>
+                {
+                    _game.TryWatchAdForSkin(id, (ok, unlocked) =>
+                    {
+                        if (unlocked)
+                        {
+                            _game.TryEquipSkin(id);
+                        }
+                        Refresh();
+                    });
+                });
+            }
+        }
+
+        private static void SetSlotActionIcon(Image iconImage, Sprite sprite)
+        {
+            if (iconImage == null) return;
+            bool hasSprite = sprite != null;
+            iconImage.gameObject.SetActive(hasSprite);
+            if (hasSprite)
+            {
+                iconImage.sprite = sprite;
+                iconImage.preserveAspect = true;
+            }
+        }
+
+        private void Update()
+        {
+            if (!_isPoppingIn) return;
+
+            _popElapsed += Time.unscaledDeltaTime;
+            float duration = Mathf.Max(0.05f, _popInDuration);
+            float t = Mathf.Clamp01(_popElapsed / duration);
+
+            if (_scrimCanvasGroup != null)
+            {
+                _scrimCanvasGroup.alpha = t;
             }
 
-            Button btn = NewButton(row, "Action", label, ActionColor, interactable);
-            Stretch((RectTransform)btn.transform, new Vector2(0.64f, 0.15f), new Vector2(0.98f, 0.85f), Vector2.zero, Vector2.zero);
-            if (action != null) btn.onClick.AddListener(action);
-        }
+            if (_cardTransform != null)
+            {
+                float s = _popInCurve != null ? _popInCurve.Evaluate(t) : Mathf.Lerp(0.78f, 1f, t);
+                _cardTransform.localScale = new Vector3(s, s, 1f);
+            }
 
-        private void EnsureBuilt()
-        {
-            if (_built) return;
-            _built = true;
-
-            TMP_Text title = NewText((RectTransform)transform, "Title", "SHOP", 56, TextAlignmentOptions.Center);
-            Stretch(title.rectTransform, new Vector2(0f, 0.92f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
-
-            _coinsText = NewText((RectTransform)transform, "Coins", "COINS: 0", 34, TextAlignmentOptions.Center);
-            _coinsText.color = new Color(1f, 0.85f, 0.2f);
-            Stretch(_coinsText.rectTransform, new Vector2(0f, 0.86f), new Vector2(1f, 0.92f), Vector2.zero, Vector2.zero);
-
-            Button ballTab = NewButton((RectTransform)transform, "BallsTab", "BALLS", TabActive, true);
-            _ballTabImage = ballTab.GetComponent<Image>();
-            Stretch((RectTransform)ballTab.transform, new Vector2(0.05f, 0.78f), new Vector2(0.48f, 0.85f), Vector2.zero, Vector2.zero);
-            ballTab.onClick.AddListener(() => SelectTab(CosmeticCategory.Ball));
-
-            Button launcherTab = NewButton((RectTransform)transform, "LaunchersTab", "LAUNCHERS", TabIdle, true);
-            _launcherTabImage = launcherTab.GetComponent<Image>();
-            Stretch((RectTransform)launcherTab.transform, new Vector2(0.52f, 0.78f), new Vector2(0.95f, 0.85f), Vector2.zero, Vector2.zero);
-            launcherTab.onClick.AddListener(() => SelectTab(CosmeticCategory.Launcher));
-
-            _content = NewRect("Content", (RectTransform)transform);
-            Stretch(_content, new Vector2(0.05f, 0.12f), new Vector2(0.95f, 0.76f), Vector2.zero, Vector2.zero);
-            VerticalLayoutGroup layout = _content.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 12f;
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-
-            Button close = NewButton((RectTransform)transform, "Close", "CLOSE", new Color(0.85f, 0.25f, 0.3f), true);
-            Stretch((RectTransform)close.transform, new Vector2(0.25f, 0.02f), new Vector2(0.75f, 0.1f), Vector2.zero, Vector2.zero);
-            close.onClick.AddListener(Hide);
-        }
-
-        private static RectTransform NewRect(string name, Transform parent)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            return (RectTransform)go.transform;
-        }
-
-        private static void Stretch(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
-        {
-            rt.anchorMin = anchorMin;
-            rt.anchorMax = anchorMax;
-            rt.offsetMin = offsetMin;
-            rt.offsetMax = offsetMax;
-        }
-
-        private TMP_Text NewText(RectTransform parent, string name, string text, float size, TextAlignmentOptions align)
-        {
-            RectTransform rt = NewRect(name, parent);
-            var tmp = rt.gameObject.AddComponent<TextMeshProUGUI>();
-            if (_font != null) tmp.font = _font;
-            tmp.text = text;
-            tmp.fontSize = size;
-            tmp.fontStyle = FontStyles.Bold;
-            tmp.alignment = align;
-            tmp.color = Color.white;
-            tmp.raycastTarget = false;
-            return tmp;
-        }
-
-        private Button NewButton(RectTransform parent, string name, string label, Color color, bool interactable)
-        {
-            RectTransform rt = NewRect(name, parent);
-            Image img = rt.gameObject.AddComponent<Image>();
-            img.color = color;
-            Button btn = rt.gameObject.AddComponent<Button>();
-            btn.targetGraphic = img;
-            btn.interactable = interactable;
-
-            TMP_Text text = NewText(rt, "Label", label, 30, TextAlignmentOptions.Center);
-            Stretch(text.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            return btn;
+            if (t >= 1f)
+            {
+                _isPoppingIn = false;
+            }
         }
     }
 }
