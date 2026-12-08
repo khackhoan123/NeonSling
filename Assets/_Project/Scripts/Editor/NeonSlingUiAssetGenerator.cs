@@ -24,6 +24,7 @@ namespace NeonSling.Editor
         public const string PillBadgePath = UiSpritesDir + "/ui_pill_badge.png";
         public const string Button3DPath = UiSpritesDir + "/ui_button_3d.png";
         public const string GlowBorderPath = UiSpritesDir + "/ui_glow_border.png";
+        public const string PillBorderPath = UiSpritesDir + "/ui_pill_border.png";
         public const string BarTrackPath = UiSpritesDir + "/ui_bar_track.png";
         public const string BarFillPath = UiSpritesDir + "/ui_bar_fill.png";
 
@@ -33,6 +34,7 @@ namespace NeonSling.Editor
             public readonly Sprite PillBadge;
             public readonly Sprite Button3D;
             public readonly Sprite GlowBorder;
+            public readonly Sprite PillBorder;
             public readonly Sprite BarTrack;
             public readonly Sprite BarFill;
 
@@ -41,6 +43,7 @@ namespace NeonSling.Editor
                 Sprite pillBadge,
                 Sprite button3D,
                 Sprite glowBorder,
+                Sprite pillBorder,
                 Sprite barTrack,
                 Sprite barFill)
             {
@@ -48,6 +51,7 @@ namespace NeonSling.Editor
                 PillBadge = pillBadge;
                 Button3D = button3D;
                 GlowBorder = glowBorder;
+                PillBorder = pillBorder;
                 BarTrack = barTrack;
                 BarFill = barFill;
             }
@@ -58,7 +62,7 @@ namespace NeonSling.Editor
         {
             EnsureDirectories();
             TMP_FontAsset font = EnsureTmpFontAsset();
-            UiSpriteSet sprites = EnsureUiSprites();
+            UiSpriteSet sprites = EnsureUiSprites(forceRegenerate: true);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log($"[NeonSling] Phase 4 UI Assets ready. Font={(font != null ? font.name : "null")}, Card={(sprites.CardRounded != null)}, Btn3D={(sprites.Button3D != null)}");
@@ -131,18 +135,19 @@ namespace NeonSling.Editor
             return TMP_Settings.defaultFontAsset;
         }
 
-        public static UiSpriteSet EnsureUiSprites()
+        public static UiSpriteSet EnsureUiSprites(bool forceRegenerate = false)
         {
             EnsureAssetFolder("Assets/_Project/Sprites", "UI");
 
-            Sprite card = EnsureSprite(CardRoundedPath, 128, 128, new Vector4(28, 28, 28, 28), DrawCardRounded);
-            Sprite pill = EnsureSprite(PillBadgePath, 128, 64, new Vector4(32, 0, 32, 0), DrawPillBadge);
-            Sprite btn3d = EnsureSprite(Button3DPath, 128, 128, new Vector4(26, 30, 26, 26), DrawButton3D);
-            Sprite glow = EnsureSprite(GlowBorderPath, 128, 128, new Vector4(30, 30, 30, 30), DrawGlowBorder);
-            Sprite track = EnsureSprite(BarTrackPath, 128, 64, new Vector4(28, 12, 28, 12), DrawBarTrack);
-            Sprite fill = EnsureSprite(BarFillPath, 128, 64, new Vector4(24, 8, 24, 8), DrawBarFill);
+            Sprite card = EnsureSprite(CardRoundedPath, 128, 128, new Vector4(22, 22, 22, 22), DrawCardRounded, forceRegenerate);
+            Sprite pill = EnsureSprite(PillBadgePath, 128, 64, new Vector4(32, 0, 32, 0), DrawPillBadge, forceRegenerate);
+            Sprite btn3d = EnsureSprite(Button3DPath, 128, 128, new Vector4(26, 30, 26, 26), DrawButton3D, forceRegenerate);
+            Sprite glow = EnsureSprite(GlowBorderPath, 128, 128, new Vector4(22, 22, 22, 22), DrawGlowBorder, forceRegenerate);
+            Sprite pillBorder = EnsureSprite(PillBorderPath, 128, 64, new Vector4(32, 6, 32, 6), DrawPillBorder, forceRegenerate);
+            Sprite track = EnsureSprite(BarTrackPath, 128, 64, new Vector4(14, 14, 14, 14), DrawBarTrack, forceRegenerate);
+            Sprite fill = EnsureSprite(BarFillPath, 512, 64, new Vector4(12, 12, 12, 12), DrawBarFill, forceRegenerate);
 
-            return new UiSpriteSet(card, pill, btn3d, glow, track, fill);
+            return new UiSpriteSet(card, pill, btn3d, glow, pillBorder, track, fill);
         }
 
         private static string FindFirstTrueTypeFontInFolder(string folderPath)
@@ -169,9 +174,10 @@ namespace NeonSling.Editor
             int width,
             int height,
             Vector4 border,
-            Func<int, int, Color[]> pixelGenerator)
+            Func<int, int, Color[]> pixelGenerator,
+            bool forceRegenerate = false)
         {
-            if (!File.Exists(assetPath))
+            if (forceRegenerate || !File.Exists(assetPath))
             {
                 var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
                 tex.SetPixels(pixelGenerator(width, height));
@@ -241,7 +247,7 @@ namespace NeonSling.Editor
         {
             var pixels = new Color[w * h];
             Vector2 half = new Vector2(w * 0.5f - 2f, h * 0.5f - 2f);
-            const float radius = 22f;
+            const float radius = 18f;
 
             for (int y = 0; y < h; y++)
             {
@@ -341,9 +347,12 @@ namespace NeonSling.Editor
 
         private static Color[] DrawGlowBorder(int w, int h)
         {
+            // Razor-sharp 2px rounded-rect outline matching DrawCardRounded (half = w/2 - 2, radius = 18).
+            // Zero thick blur bleed so modal headers/buttons and cards stay crisp and never touch the border.
             var pixels = new Color[w * h];
-            Vector2 half = new Vector2(w * 0.5f - 8f, h * 0.5f - 8f);
-            const float radius = 20f;
+            Vector2 half = new Vector2(w * 0.5f - 2f, h * 0.5f - 2f);
+            const float radius = 18f;
+            const float halfStroke = 1.0f;
 
             for (int y = 0; y < h; y++)
             {
@@ -353,10 +362,34 @@ namespace NeonSling.Editor
                     float d = SdRoundedBox(p, half, radius);
                     float distFromEdge = Mathf.Abs(d);
 
-                    // Crisp 3px neon stroke + soft 7px outer/inner glow falloff
-                    float core = Mathf.Clamp01(1.5f - distFromEdge * 0.65f);
-                    float halo = Mathf.Exp(-distFromEdge * distFromEdge / 18f) * 0.55f;
-                    float alpha = Mathf.Clamp01(core + halo);
+                    // Crisp 2px anti-aliased stroke
+                    float alpha = Mathf.Clamp01(halfStroke + 0.5f - distFromEdge);
+
+                    pixels[y * w + x] = alpha > 0.002f
+                        ? new Color(1f, 1f, 1f, alpha)
+                        : Color.clear;
+                }
+            }
+
+            return pixels;
+        }
+
+        private static Color[] DrawPillBorder(int w, int h)
+        {
+            // Crisp 2.5px capsule outline matching DrawPillBadge / DrawBarTrack (128x64, radius = half.y).
+            var pixels = new Color[w * h];
+            Vector2 half = new Vector2(w * 0.5f - 2.5f, h * 0.5f - 2.5f);
+            float radius = half.y;
+            const float halfStroke = 1.25f;
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f - w * 0.5f, y + 0.5f - h * 0.5f);
+                    float d = SdRoundedBox(p, half, radius);
+                    float distFromEdge = Mathf.Abs(d);
+                    float alpha = Mathf.Clamp01((halfStroke + 0.75f - distFromEdge) / 1.15f);
 
                     pixels[y * w + x] = alpha > 0.002f
                         ? new Color(1f, 1f, 1f, alpha)
@@ -369,9 +402,10 @@ namespace NeonSling.Editor
 
         private static Color[] DrawBarTrack(int w, int h)
         {
+            // Clean rounded rectangle (radius = 10px) so wide bars stay straight with uniform corners
             var pixels = new Color[w * h];
             Vector2 half = new Vector2(w * 0.5f - 2f, h * 0.5f - 2f);
-            float radius = half.y;
+            const float radius = 10f;
 
             for (int y = 0; y < h; y++)
             {
@@ -400,9 +434,10 @@ namespace NeonSling.Editor
 
         private static Color[] DrawBarFill(int w, int h)
         {
+            // Clean rounded rectangle (radius = 8px on 512x64) so Filled horizontal bar never stretches into a pointy oval
             var pixels = new Color[w * h];
             Vector2 half = new Vector2(w * 0.5f - 1f, h * 0.5f - 1f);
-            float radius = half.y;
+            const float radius = 8f;
 
             for (int y = 0; y < h; y++)
             {

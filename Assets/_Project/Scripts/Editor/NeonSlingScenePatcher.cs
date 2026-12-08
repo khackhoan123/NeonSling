@@ -79,6 +79,7 @@ namespace NeonSling.Editor
             EnsurePhase3SpritesImported();
             EnsureCosmeticAssets();
             PatchCoinPrefabSprite();
+            NeonSlingBackgroundGenerator.EnsureBackgroundSprites(forceRegenerate: false);
 
             Scene scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
             int changes = PatchSceneObjectsInPlace(scene, logResult: true);
@@ -88,6 +89,29 @@ namespace NeonSling.Editor
             }
             AssetDatabase.SaveAssets();
             Debug.Log($"[NeonSling] RunBatchPatchMainScene complete (sceneChanges={changes}).");
+        }
+
+        /// <summary>
+        /// Batch-mode entry point for Phase 4.5 Visual & Background Polish:
+        /// regenerates crisp 9-slice UI sprites, rebuilds UI prefabs, generates seamless cyberpunk
+        /// stadium parallax sprites, and patches Main.unity safely in-place.
+        /// </summary>
+        public static void RunBatchPhase45RebuildAndPatch()
+        {
+            EnsurePhase3SpritesImported();
+            EnsureCosmeticAssets();
+            PatchCoinPrefabSprite();
+            NeonSlingBackgroundGenerator.EnsureBackgroundSprites(forceRegenerate: true);
+            NeonSlingPhase4UiBuilder.EnsureAllUiPrefabs(forceRebuild: true);
+
+            Scene scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+            int changes = PatchSceneObjectsInPlace(scene, logResult: true);
+            if (changes > 0)
+            {
+                EditorSceneManager.SaveScene(scene);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[NeonSling] RunBatchPhase45RebuildAndPatch complete (sceneChanges={changes}).");
         }
 
         private static void TryAutoPatchLoadedMainScene()
@@ -154,6 +178,7 @@ namespace NeonSling.Editor
             modifiedCount += PatchPhase2(scene);
             modifiedCount += PatchPhase3CyberLauncherAndVisuals(scene, balance);
             modifiedCount += NeonSlingPhase4UiBuilder.PatchPhase4UiInScene(scene);
+            modifiedCount += PatchPhase45BackgroundAndFraming(scene);
 
             if (modifiedCount > 0)
             {
@@ -961,6 +986,238 @@ namespace NeonSling.Editor
         private static Sprite LoadSprite(string path)
         {
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        private static int PatchPhase45BackgroundAndFraming(Scene scene)
+        {
+            int changes = 0;
+
+            // 1. Upgrade ParallaxStadium to seamless 2-layer Cyberpunk Night Stadium sprites
+            NeonSlingBackgroundGenerator.BackgroundSpriteSet bgSprites = NeonSlingBackgroundGenerator.EnsureBackgroundSprites(forceRegenerate: false);
+            ParallaxStadiumBackground parallax = Object.FindAnyObjectByType<ParallaxStadiumBackground>(FindObjectsInactive.Include);
+            CameraFollowZoom cameraRig = Object.FindAnyObjectByType<CameraFollowZoom>(FindObjectsInactive.Include);
+
+            if (parallax != null && bgSprites.Far != null && bgSprites.Mid != null)
+            {
+                bool alreadyUpgraded =
+                    parallax.transform.Find("FarSkyline_0") != null &&
+                    parallax.transform.Find("MidStadium_0") != null;
+
+                if (!alreadyUpgraded)
+                {
+                    // Remove legacy procedural rectangle/circle children cleanly
+                    for (int i = parallax.transform.childCount - 1; i >= 0; i--)
+                    {
+                        Object.DestroyImmediate(parallax.transform.GetChild(i).gameObject);
+                    }
+
+                    const float farTargetHeight = 26f;
+                    float farScale = farTargetHeight / Mathf.Max(0.01f, bgSprites.Far.bounds.size.y);
+                    float farSegmentWidth = bgSprites.Far.bounds.size.x * farScale;
+                    Transform[] farSegments = CreateParallaxSpriteSegments(
+                        parallax.transform, "FarSkyline", bgSprites.Far, farScale, farSegmentWidth, 9.5f, 8f, -20);
+
+                    const float midTargetHeight = 17f;
+                    float midScale = midTargetHeight / Mathf.Max(0.01f, bgSprites.Mid.bounds.size.y);
+                    float midSegmentWidth = bgSprites.Mid.bounds.size.x * midScale;
+                    Transform[] midSegments = CreateParallaxSpriteSegments(
+                        parallax.transform, "MidStadium", bgSprites.Mid, midScale, midSegmentWidth, 5.3f, 5f, -10);
+
+                    var pSo = new SerializedObject(parallax);
+                    if (cameraRig != null)
+                    {
+                        SerializedProperty camProp = pSo.FindProperty("_cameraTransform");
+                        if (camProp != null) camProp.objectReferenceValue = cameraRig.transform;
+                    }
+
+                    SerializedProperty layersProp = pSo.FindProperty("_layers");
+                    layersProp.arraySize = 2;
+                    WriteParallaxLayerProp(layersProp.GetArrayElementAtIndex(0), farSegments, farSegmentWidth, 0.14f, 0.78f, 9.5f, 8f);
+                    WriteParallaxLayerProp(layersProp.GetArrayElementAtIndex(1), midSegments, midSegmentWidth, 0.38f, 0.15f, 5.3f, 5f);
+                    pSo.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(parallax);
+                    changes++;
+                }
+            }
+
+            // 2. Harmonize Main Camera backdrop color (#060B18) & 9:16 Aiming Framing so Cyber Sling-Cannon is never clipped
+            Camera mainCam = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>(FindObjectsInactive.Include);
+            Color deepNightSky = new Color(0.024f, 0.043f, 0.094f, 1f);
+            if (mainCam != null)
+            {
+                if (ColorDiffers(mainCam.backgroundColor, deepNightSky))
+                {
+                    mainCam.backgroundColor = deepNightSky;
+                    EditorUtility.SetDirty(mainCam);
+                    changes++;
+                }
+
+                if (Mathf.Abs(mainCam.orthographicSize - 7.2f) > 0.01f)
+                {
+                    mainCam.orthographicSize = 7.2f;
+                    EditorUtility.SetDirty(mainCam);
+                    changes++;
+                }
+            }
+
+            if (cameraRig != null)
+            {
+                var camSo = new SerializedObject(cameraRig);
+                bool camDirty = false;
+                camDirty |= SetVector3IfChanged(camSo, "_offset", new Vector3(2.8f, 2.2f, -10f));
+                camDirty |= SetFloatIfChanged(camSo, "_aimingOffsetX", 1.25f);
+                camDirty |= SetFloatIfChanged(camSo, "_flightLeadSpeed", 8f);
+                camDirty |= SetFloatIfChanged(camSo, "_baseOrthoSize", 7.2f);
+                if (camDirty)
+                {
+                    camSo.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(cameraRig);
+                    changes++;
+                }
+
+                Vector3 idealAimPos = new Vector3(1.25f, 0.8f, -10f);
+                if ((cameraRig.transform.position - idealAimPos).sqrMagnitude > 0.01f)
+                {
+                    cameraRig.transform.position = idealAimPos;
+                    EditorUtility.SetDirty(cameraRig.transform);
+                    changes++;
+                }
+            }
+
+            // 3. Harmonize InfiniteGround pitch color & clean glowing neon cyan top border
+            InfiniteGround ground = Object.FindAnyObjectByType<InfiniteGround>(FindObjectsInactive.Include);
+            if (ground != null)
+            {
+                Sprite squareSprite = LoadSprite("Assets/_Project/Sprites/Square.png");
+                Color pitchBody = new Color(0.039f, 0.075f, 0.149f, 1f);      // #0A1326
+                Color neonCyanTrim = new Color(0.133f, 0.827f, 0.933f, 0.95f); // #22D3EE
+                Color subtleStripe = new Color(0.078f, 0.145f, 0.275f, 0.55f);
+
+                for (int i = 0; i < ground.transform.childCount; i++)
+                {
+                    Transform seg = ground.transform.GetChild(i);
+                    SpriteRenderer segSr = seg.GetComponent<SpriteRenderer>();
+                    if (segSr != null && ColorDiffers(segSr.color, pitchBody))
+                    {
+                        segSr.color = pitchBody;
+                        EditorUtility.SetDirty(segSr);
+                        changes++;
+                    }
+
+                    // Tone down legacy bright-green turf strips into sleek cyber pitch bands
+                    for (int c = 0; c < seg.childCount; c++)
+                    {
+                        Transform child = seg.GetChild(c);
+                        if (child.name == "NeonPitchTrim") continue;
+                        SpriteRenderer childSr = child.GetComponent<SpriteRenderer>();
+                        if (childSr != null && childSr.color.g > 0.45f && childSr.color.b < 0.45f)
+                        {
+                            childSr.color = subtleStripe;
+                            EditorUtility.SetDirty(childSr);
+                            changes++;
+                        }
+                    }
+
+                    Transform trim = seg.Find("NeonPitchTrim");
+                    if (trim == null && squareSprite != null)
+                    {
+                        var trimGo = new GameObject("NeonPitchTrim");
+                        trimGo.transform.SetParent(seg, false);
+                        trimGo.transform.localPosition = new Vector3(0f, 0.47f, 0f);
+                        trimGo.transform.localScale = new Vector3(1f, 0.07f, 1f);
+                        var trimSr = trimGo.AddComponent<SpriteRenderer>();
+                        trimSr.sprite = squareSprite;
+                        trimSr.color = neonCyanTrim;
+                        trimSr.sortingOrder = 2;
+                        changes++;
+                    }
+                    else if (trim != null)
+                    {
+                        SpriteRenderer trimSr = trim.GetComponent<SpriteRenderer>();
+                        if (trimSr != null && trimSr.color != neonCyanTrim)
+                        {
+                            trimSr.color = neonCyanTrim;
+                            EditorUtility.SetDirty(trimSr);
+                            changes++;
+                        }
+                    }
+                }
+            }
+
+            return changes;
+        }
+
+        private static Transform[] CreateParallaxSpriteSegments(
+            Transform parent,
+            string prefix,
+            Sprite sprite,
+            float uniformScale,
+            float segmentWidth,
+            float baseY,
+            float zDepth,
+            int sortingOrder)
+        {
+            var segments = new Transform[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var go = new GameObject($"{prefix}_{i}");
+                go.transform.SetParent(parent, false);
+                go.transform.position = new Vector3((i - 1) * segmentWidth, baseY, zDepth);
+                go.transform.localScale = new Vector3(uniformScale, uniformScale, 1f);
+
+                var sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = sprite;
+                sr.color = Color.white;
+                sr.sortingOrder = sortingOrder;
+                segments[i] = go.transform;
+            }
+            return segments;
+        }
+
+        private static void WriteParallaxLayerProp(
+            SerializedProperty layerProp,
+            Transform[] segments,
+            float segmentWidth,
+            float parallaxFactor,
+            float verticalParallaxFactor,
+            float baseY,
+            float zDepth)
+        {
+            SerializedProperty segsProp = layerProp.FindPropertyRelative("Segments");
+            segsProp.arraySize = segments.Length;
+            for (int i = 0; i < segments.Length; i++)
+            {
+                segsProp.GetArrayElementAtIndex(i).objectReferenceValue = segments[i];
+            }
+            layerProp.FindPropertyRelative("SegmentWidth").floatValue = segmentWidth;
+            layerProp.FindPropertyRelative("ParallaxFactor").floatValue = parallaxFactor;
+            layerProp.FindPropertyRelative("VerticalParallaxFactor").floatValue = verticalParallaxFactor;
+            layerProp.FindPropertyRelative("BaseY").floatValue = baseY;
+            layerProp.FindPropertyRelative("ZDepth").floatValue = zDepth;
+        }
+
+        private static bool ColorDiffers(Color a, Color b)
+        {
+            return Mathf.Abs(a.r - b.r) > 0.005f ||
+                   Mathf.Abs(a.g - b.g) > 0.005f ||
+                   Mathf.Abs(a.b - b.b) > 0.005f ||
+                   Mathf.Abs(a.a - b.a) > 0.005f;
+        }
+
+        private static bool SetFloatIfChanged(SerializedObject so, string propName, float value)
+        {
+            SerializedProperty prop = so.FindProperty(propName);
+            if (prop == null || Mathf.Abs(prop.floatValue - value) <= 0.001f) return false;
+            prop.floatValue = value;
+            return true;
+        }
+
+        private static bool SetVector3IfChanged(SerializedObject so, string propName, Vector3 value)
+        {
+            SerializedProperty prop = so.FindProperty(propName);
+            if (prop == null || (prop.vector3Value - value).sqrMagnitude <= 0.0001f) return false;
+            prop.vector3Value = value;
+            return true;
         }
 
         private static int BindBalanceIfMissing(Component target, SlingBalanceSO balance)

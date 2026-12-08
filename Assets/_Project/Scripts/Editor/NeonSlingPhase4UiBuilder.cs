@@ -83,7 +83,7 @@ namespace NeonSling.Editor
         {
             NeonSlingUiAssetGenerator.EnsureDirectories();
             TMP_FontAsset font = NeonSlingUiAssetGenerator.EnsureTmpFontAsset();
-            NeonSlingUiAssetGenerator.UiSpriteSet ui = NeonSlingUiAssetGenerator.EnsureUiSprites();
+            NeonSlingUiAssetGenerator.UiSpriteSet ui = NeonSlingUiAssetGenerator.EnsureUiSprites(forceRegenerate: forceRebuild);
             IconSet icons = LoadIcons();
 
             if (forceRebuild || AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabPath) == null)
@@ -116,7 +116,8 @@ namespace NeonSling.Editor
 
         public static int PatchPhase4UiInScene(Scene scene)
         {
-            EnsureAllUiPrefabs(forceRebuild: false);
+            bool needsPhase45UiUpgrade = NeedsPhase45UiUpgrade();
+            EnsureAllUiPrefabs(forceRebuild: needsPhase45UiUpgrade);
 
             Canvas canvas = Object.FindAnyObjectByType<Canvas>(FindObjectsInactive.Include);
             GameManager gm = Object.FindAnyObjectByType<GameManager>(FindObjectsInactive.Include);
@@ -260,8 +261,9 @@ namespace NeonSling.Editor
             coinsPill.pivot = new Vector2(0f, 0.5f);
             coinsPill.anchoredPosition = Vector2.zero;
             coinsPill.sizeDelta = new Vector2(290f, 108f);
-            AddSlicedImage(coinsPill.gameObject, ui.PillBadge, BgDark92, raycast: false);
-            AddOverlayBorder(coinsPill, ui.GlowBorder, new Color(GoldCoin.r, GoldCoin.g, GoldCoin.b, 0.55f));
+            float coinsPillPpu = 64f / 108f;
+            AddSlicedImage(coinsPill.gameObject, ui.PillBadge, BgDark92, raycast: false, ppuMultiplier: coinsPillPpu);
+            AddOverlayBorder(coinsPill, ui.PillBorder, new Color(GoldCoin.r, GoldCoin.g, GoldCoin.b, 0.72f), ppuMultiplier: coinsPillPpu);
 
             RectTransform coinIconRt = NewRect("CoinIcon", coinsPill);
             coinIconRt.anchorMin = new Vector2(0f, 0.5f);
@@ -334,11 +336,12 @@ namespace NeonSling.Editor
             bestPill.pivot = new Vector2(0.5f, 1f);
             bestPill.anchoredPosition = new Vector2(0f, -270f);
             bestPill.sizeDelta = new Vector2(310f, 58f);
-            AddSlicedImage(bestPill.gameObject, ui.PillBadge, BgDark92, raycast: false);
-            AddOverlayBorder(bestPill, ui.GlowBorder, SubtleBorder);
+            float bestPillPpu = 64f / 58f;
+            AddSlicedImage(bestPill.gameObject, ui.PillBadge, BgDark92, raycast: false, ppuMultiplier: bestPillPpu);
+            AddOverlayBorder(bestPill, ui.PillBorder, new Color(1f, 1f, 1f, 0.22f), ppuMultiplier: bestPillPpu);
 
             TMP_Text bestText = CreateText(bestPill, "BestText", font, "BEST 0.0m", 28f, TextMuted, TextAlignmentOptions.Center);
-            StretchFull(bestText.rectTransform);
+            Stretch(bestText.rectTransform, Vector2.zero, Vector2.one, new Vector2(18f, 4f), new Vector2(-18f, -4f));
 
             // NEW RECORD! Glowing Mid-Flight Banner
             RectTransform newRecordRt = NewRect("NewRecordBanner", safe);
@@ -349,8 +352,9 @@ namespace NeonSling.Editor
             newRecordRt.sizeDelta = new Vector2(560f, 112f);
             CanvasGroup newRecordCg = newRecordRt.gameObject.AddComponent<CanvasGroup>();
             newRecordCg.blocksRaycasts = false;
-            AddSlicedImage(newRecordRt.gameObject, ui.PillBadge, BgDark, raycast: false);
-            AddOverlayBorder(newRecordRt, ui.GlowBorder, GlowGold);
+            float newRecPpu = 64f / 112f;
+            AddSlicedImage(newRecordRt.gameObject, ui.PillBadge, BgDark, raycast: false, ppuMultiplier: newRecPpu);
+            AddOverlayBorder(newRecordRt, ui.PillBorder, GlowGold, ppuMultiplier: newRecPpu);
             TMP_Text newRecordText = CreateText(newRecordRt, "NewRecordText", font, "NEW RECORD!", 50f, GoldCoin, TextAlignmentOptions.Center);
             StretchFull(newRecordText.rectTransform);
             newRecordRt.gameObject.SetActive(false);
@@ -397,17 +401,17 @@ namespace NeonSling.Editor
             prompt.rectTransform.anchoredPosition = Vector2.zero;
             prompt.rectTransform.sizeDelta = new Vector2(0f, 72f);
 
-            // Modern rounded power bar track
+            // Modern rounded-rect power bar track (radius 10px, straight body, uniform corners)
             RectTransform track = NewRect("BarTrack", container);
             track.anchorMin = new Vector2(0f, 0f);
             track.anchorMax = new Vector2(1f, 0f);
             track.pivot = new Vector2(0.5f, 0f);
             track.anchoredPosition = new Vector2(0f, 32f);
             track.sizeDelta = new Vector2(0f, 76f);
-            AddSlicedImage(track.gameObject, ui.BarTrack, BgDark92, raycast: false);
-            AddOverlayBorder(track, ui.GlowBorder, GlowBlue);
+            AddSlicedImage(track.gameObject, ui.BarTrack, BgDark92, raycast: false, ppuMultiplier: 1f);
+            AddOverlayBorder(track, ui.GlowBorder, GlowBlue, ppuMultiplier: 1.8f);
 
-            // Inner mask/fill area with 8px padding
+            // Inner mask/fill area with 10px padding so fill & PERFECT zone sit flush inside the track
             RectTransform inner = NewRect("BarInner", track);
             Stretch(inner, Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
 
@@ -422,19 +426,19 @@ namespace NeonSling.Editor
             fillImg.color = new Color(0.145f, 0.588f, 0.98f, 1f);
             fillImg.raycastTarget = false;
 
-            // Glowing PERFECT Zone
+            // Glowing PERFECT Zone (flush inside BarInner)
             RectTransform perfectRt = NewRect("PerfectZone", inner);
             perfectRt.anchorMin = new Vector2(0.85f, 0f);
             perfectRt.anchorMax = new Vector2(0.96f, 1f);
-            perfectRt.offsetMin = Vector2.zero;
-            perfectRt.offsetMax = Vector2.zero;
-            Image perfectGlow = AddSlicedImage(perfectRt.gameObject, ui.GlowBorder, new Color(AccentGreen.r, AccentGreen.g, AccentGreen.b, 0.65f), raycast: false);
+            perfectRt.offsetMin = new Vector2(0f, 1f);
+            perfectRt.offsetMax = new Vector2(0f, -1f);
+            Image perfectGlow = AddSlicedImage(perfectRt.gameObject, ui.GlowBorder, new Color(AccentGreen.r, AccentGreen.g, AccentGreen.b, 0.90f), raycast: false, ppuMultiplier: 2.25f);
 
             TMP_Text perfectTag = CreateText(perfectRt, "PerfectTag", font, "PERFECT", 20f, AccentGreen, TextAlignmentOptions.Center);
             perfectTag.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             perfectTag.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             perfectTag.rectTransform.pivot = new Vector2(0.5f, 1f);
-            perfectTag.rectTransform.anchoredPosition = new Vector2(0f, -14f);
+            perfectTag.rectTransform.anchoredPosition = new Vector2(0f, -16f);
             perfectTag.rectTransform.sizeDelta = new Vector2(160f, 32f);
 
             // Power indicator needle
@@ -443,8 +447,8 @@ namespace NeonSling.Editor
             needleRt.anchorMax = new Vector2(0.5f, 0.5f);
             needleRt.pivot = new Vector2(0.5f, 0.5f);
             needleRt.anchoredPosition = Vector2.zero;
-            needleRt.sizeDelta = new Vector2(12f, 84f);
-            AddSlicedImage(needleRt.gameObject, ui.PillBadge, TextPrimary, raycast: false);
+            needleRt.sizeDelta = new Vector2(12f, 82f);
+            AddSlicedImage(needleRt.gameObject, ui.CardRounded, TextPrimary, raycast: false, ppuMultiplier: 4f);
 
             PowerMeterView pmv = root.AddComponent<PowerMeterView>();
             var so = new SerializedObject(pmv);
@@ -482,20 +486,20 @@ namespace NeonSling.Editor
             AddSlicedImage(card.gameObject, ui.CardRounded, BgDark, raycast: true);
             AddOverlayBorder(card, ui.GlowBorder, GlowBlue);
 
-            // 1. Summary Header (Top 360px)
+            // 1. Summary Header (48px inner padding on all sides so nothing touches outer neon border)
             RectTransform header = NewRect("SummaryHeader", card);
             header.anchorMin = new Vector2(0f, 1f);
             header.anchorMax = new Vector2(1f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
-            header.offsetMin = new Vector2(40f, -360f);
-            header.offsetMax = new Vector2(-40f, -32f);
+            header.offsetMin = new Vector2(48f, -360f);
+            header.offsetMax = new Vector2(-48f, -48f);
             AddSlicedImage(header.gameObject, ui.CardRounded, CardSurface, raycast: false);
 
             TMP_Text headerCaption = CreateText(header, "Caption", font, "RUN COMPLETE", 28f, TextMuted, TextAlignmentOptions.Center);
             headerCaption.rectTransform.anchorMin = new Vector2(0f, 1f);
             headerCaption.rectTransform.anchorMax = new Vector2(1f, 1f);
             headerCaption.rectTransform.pivot = new Vector2(0.5f, 1f);
-            headerCaption.rectTransform.anchoredPosition = new Vector2(0f, -20f);
+            headerCaption.rectTransform.anchoredPosition = new Vector2(0f, -18f);
             headerCaption.rectTransform.sizeDelta = new Vector2(0f, 40f);
 
             // NEW RECORD! Pill Badge (hidden unless isNewBest)
@@ -505,53 +509,54 @@ namespace NeonSling.Editor
             newRecBadge.pivot = new Vector2(1f, 1f);
             newRecBadge.anchoredPosition = new Vector2(-20f, -16f);
             newRecBadge.sizeDelta = new Vector2(240f, 48f);
-            AddSlicedImage(newRecBadge.gameObject, ui.PillBadge, GoldCoin, raycast: false);
+            AddSlicedImage(newRecBadge.gameObject, ui.PillBadge, GoldCoin, raycast: false, ppuMultiplier: 64f / 48f);
             TMP_Text newRecText = CreateText(newRecBadge, "Text", font, "NEW RECORD!", 22f, BgDark, TextAlignmentOptions.Center);
             StretchFull(newRecText.rectTransform);
             newRecBadge.gameObject.SetActive(false);
 
-            TMP_Text distValue = CreateText(header, "DistanceValue", font, "0.0 m", 86f, TextPrimary, TextAlignmentOptions.Center);
+            TMP_Text distValue = CreateText(header, "DistanceValue", font, "0.0 m", 84f, TextPrimary, TextAlignmentOptions.Center);
             distValue.rectTransform.anchorMin = new Vector2(0f, 0.5f);
             distValue.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-            distValue.rectTransform.anchoredPosition = new Vector2(0f, 20f);
-            distValue.rectTransform.sizeDelta = new Vector2(0f, 108f);
+            distValue.rectTransform.anchoredPosition = new Vector2(0f, 18f);
+            distValue.rectTransform.sizeDelta = new Vector2(0f, 104f);
 
             // Bottom row of Summary Header: Best Distance (left) + Earned Coins Pill (right)
             TMP_Text bestValue = CreateText(header, "BestValue", font, "BEST 0.0m", 30f, TextMuted, TextAlignmentOptions.MidlineLeft);
             bestValue.rectTransform.anchorMin = new Vector2(0f, 0f);
             bestValue.rectTransform.anchorMax = new Vector2(0.55f, 0f);
             bestValue.rectTransform.pivot = new Vector2(0f, 0f);
-            bestValue.rectTransform.offsetMin = new Vector2(32f, 24f);
-            bestValue.rectTransform.offsetMax = new Vector2(0f, 92f);
+            bestValue.rectTransform.offsetMin = new Vector2(28f, 22f);
+            bestValue.rectTransform.offsetMax = new Vector2(0f, 88f);
 
             RectTransform earnedPill = NewRect("EarnedCoinsPill", header);
             earnedPill.anchorMin = new Vector2(1f, 0f);
             earnedPill.anchorMax = new Vector2(1f, 0f);
             earnedPill.pivot = new Vector2(1f, 0f);
-            earnedPill.anchoredPosition = new Vector2(-28f, 22f);
+            earnedPill.anchoredPosition = new Vector2(-24f, 20f);
             earnedPill.sizeDelta = new Vector2(260f, 72f);
-            AddSlicedImage(earnedPill.gameObject, ui.PillBadge, BgDark, raycast: false);
-            AddOverlayBorder(earnedPill, ui.GlowBorder, new Color(GoldCoin.r, GoldCoin.g, GoldCoin.b, 0.55f));
+            float earnedPillPpu = 64f / 72f;
+            AddSlicedImage(earnedPill.gameObject, ui.PillBadge, BgDark, raycast: false, ppuMultiplier: earnedPillPpu);
+            AddOverlayBorder(earnedPill, ui.PillBorder, new Color(GoldCoin.r, GoldCoin.g, GoldCoin.b, 0.72f), ppuMultiplier: earnedPillPpu);
 
             RectTransform earnedIcon = NewRect("CoinIcon", earnedPill);
             earnedIcon.anchorMin = new Vector2(0f, 0.5f);
             earnedIcon.anchorMax = new Vector2(0f, 0.5f);
             earnedIcon.pivot = new Vector2(0f, 0.5f);
-            earnedIcon.anchoredPosition = new Vector2(18f, 0f);
-            earnedIcon.sizeDelta = new Vector2(46f, 46f);
+            earnedIcon.anchoredPosition = new Vector2(20f, 0f);
+            earnedIcon.sizeDelta = new Vector2(44f, 44f);
             AddIconImage(earnedIcon.gameObject, icons.Coin, Color.white);
 
-            TMP_Text earnedCoinsText = CreateText(earnedPill, "EarnedCoinsText", font, "+0", 38f, GoldCoin, TextAlignmentOptions.MidlineLeft);
-            Stretch(earnedCoinsText.rectTransform, Vector2.zero, Vector2.one, new Vector2(76f, 0f), new Vector2(-16f, 0f));
+            TMP_Text earnedCoinsText = CreateText(earnedPill, "EarnedCoinsText", font, "+0", 36f, GoldCoin, TextAlignmentOptions.MidlineLeft);
+            Stretch(earnedCoinsText.rectTransform, Vector2.zero, Vector2.one, new Vector2(76f, 0f), new Vector2(-20f, 0f));
 
-            // 2. WATCH AD (x2 COINS) 3D Button (height 124px >= 48dp)
+            // 2. WATCH AD (x2 COINS) 3D Button (height 120px >= 48dp, 48px side margins)
             Button adBtn = Create3DButton(card, "WatchAdDoubleButton", ui.Button3D, GoldCoin, "WATCH AD (x2 COINS)", font, 34f, BgDark, out Image adBg, out TMP_Text adLabel);
             RectTransform adRt = (RectTransform)adBtn.transform;
             adRt.anchorMin = new Vector2(0f, 1f);
             adRt.anchorMax = new Vector2(1f, 1f);
             adRt.pivot = new Vector2(0.5f, 1f);
-            adRt.offsetMin = new Vector2(40f, -508f);
-            adRt.offsetMax = new Vector2(-40f, -384f);
+            adRt.offsetMin = new Vector2(48f, -508f);
+            adRt.offsetMax = new Vector2(-48f, -388f);
             Stretch(adLabel.rectTransform, Vector2.zero, Vector2.one, new Vector2(104f, 10f), new Vector2(-24f, 0f));
             adLabel.alignment = TextAlignmentOptions.MidlineLeft;
 
@@ -560,19 +565,19 @@ namespace NeonSling.Editor
             adIconRt.anchorMax = new Vector2(0f, 0.5f);
             adIconRt.pivot = new Vector2(0f, 0.5f);
             adIconRt.anchoredPosition = new Vector2(28f, 5f);
-            adIconRt.sizeDelta = new Vector2(60f, 60f);
+            adIconRt.sizeDelta = new Vector2(58f, 58f);
             AddIconImage(adIconRt.gameObject, icons.AdVideo, Color.white);
 
-            // 3. 2x2 Upgrade Cards Grid (Power, Bounce, Boost, Income)
+            // 3. 2x2 Upgrade Cards Grid (Power, Bounce, Boost, Income) — 48px side margins, 864px inner width
             RectTransform gridRt = NewRect("UpgradeGrid", card);
             gridRt.anchorMin = new Vector2(0f, 1f);
             gridRt.anchorMax = new Vector2(1f, 1f);
             gridRt.pivot = new Vector2(0.5f, 1f);
-            gridRt.offsetMin = new Vector2(40f, -1216f);
-            gridRt.offsetMax = new Vector2(-40f, -540f);
+            gridRt.offsetMin = new Vector2(48f, -1220f);
+            gridRt.offsetMax = new Vector2(-48f, -536f);
 
             GridLayoutGroup grid = gridRt.gameObject.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(428f, 320f);
+            grid.cellSize = new Vector2(420f, 326f);
             grid.spacing = new Vector2(24f, 24f);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 2;
@@ -584,14 +589,14 @@ namespace NeonSling.Editor
             slots[2] = CreateUpgradeCardSlot(gridRt, UpgradeType.BoostForce, "BOOST", icons.Boost, font, ui, icons.Coin);
             slots[3] = CreateUpgradeCardSlot(gridRt, UpgradeType.Income, "INCOME", icons.Income, font, ui, icons.Coin);
 
-            // 4. Primary CTA: PLAY AGAIN 3D Button (height 144px, vibrant #22C55E with #0F172A text)
+            // 4. Primary CTA: PLAY AGAIN 3D Button (height 144px, 48px side & bottom margins)
             Button playBtn = Create3DButton(card, "PlayAgainButton", ui.Button3D, AccentGreen, "PLAY AGAIN", font, 46f, BgDark, out _, out TMP_Text playLabel);
             RectTransform playRt = (RectTransform)playBtn.transform;
             playRt.anchorMin = new Vector2(0f, 0f);
             playRt.anchorMax = new Vector2(1f, 0f);
             playRt.pivot = new Vector2(0.5f, 0f);
-            playRt.offsetMin = new Vector2(40f, 40f);
-            playRt.offsetMax = new Vector2(-40f, 184f);
+            playRt.offsetMin = new Vector2(48f, 48f);
+            playRt.offsetMax = new Vector2(-48f, 192f);
             Stretch(playLabel.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, 10f), Vector2.zero);
 
             UpgradePanelView view = root.AddComponent<UpgradePanelView>();
@@ -664,7 +669,7 @@ namespace NeonSling.Editor
             lvPill.pivot = new Vector2(1f, 1f);
             lvPill.anchoredPosition = new Vector2(-22f, -24f);
             lvPill.sizeDelta = new Vector2(120f, 46f);
-            AddSlicedImage(lvPill.gameObject, ui.PillBadge, BgDark, raycast: false);
+            AddSlicedImage(lvPill.gameObject, ui.PillBadge, BgDark, raycast: false, ppuMultiplier: 64f / 46f);
             TMP_Text levelText = CreateText(lvPill, "LevelText", font, "LV.1", 24f, TextMuted, TextAlignmentOptions.Center);
             StretchFull(levelText.rectTransform);
 
@@ -740,23 +745,24 @@ namespace NeonSling.Editor
             AddSlicedImage(card.gameObject, ui.CardRounded, BgDark, raycast: true);
             AddOverlayBorder(card, ui.GlowBorder, GlowBlue);
 
-            // Header Row
+            // Header Row (48px outer padding on all sides)
             TMP_Text title = CreateText(card, "ShopTitle", font, "SKINS", 52f, TextPrimary, TextAlignmentOptions.MidlineLeft);
             title.rectTransform.anchorMin = new Vector2(0f, 1f);
             title.rectTransform.anchorMax = new Vector2(0.45f, 1f);
             title.rectTransform.pivot = new Vector2(0f, 1f);
-            title.rectTransform.offsetMin = new Vector2(44f, -140f);
-            title.rectTransform.offsetMax = new Vector2(0f, -32f);
+            title.rectTransform.offsetMin = new Vector2(48f, -152f);
+            title.rectTransform.offsetMax = new Vector2(0f, -48f);
 
             // Coins Pill in Shop Header
             RectTransform coinsPill = NewRect("ShopCoinsPill", card);
             coinsPill.anchorMin = new Vector2(1f, 1f);
             coinsPill.anchorMax = new Vector2(1f, 1f);
             coinsPill.pivot = new Vector2(1f, 1f);
-            coinsPill.anchoredPosition = new Vector2(-176f, -38f);
-            coinsPill.sizeDelta = new Vector2(260f, 92f);
-            AddSlicedImage(coinsPill.gameObject, ui.PillBadge, CardSurface, raycast: false);
-            AddOverlayBorder(coinsPill, ui.GlowBorder, new Color(GoldCoin.r, GoldCoin.g, GoldCoin.b, 0.55f));
+            coinsPill.anchoredPosition = new Vector2(-176f, -56f);
+            coinsPill.sizeDelta = new Vector2(256f, 92f);
+            float shopCoinsPpu = 64f / 92f;
+            AddSlicedImage(coinsPill.gameObject, ui.PillBadge, CardSurface, raycast: false, ppuMultiplier: shopCoinsPpu);
+            AddOverlayBorder(coinsPill, ui.PillBorder, new Color(GoldCoin.r, GoldCoin.g, GoldCoin.b, 0.72f), ppuMultiplier: shopCoinsPpu);
 
             RectTransform coinIconRt = NewRect("CoinIcon", coinsPill);
             coinIconRt.anchorMin = new Vector2(0f, 0.5f);
@@ -769,14 +775,14 @@ namespace NeonSling.Editor
             TMP_Text coinsText = CreateText(coinsPill, "CoinsText", font, "0", 38f, GoldCoin, TextAlignmentOptions.MidlineLeft);
             Stretch(coinsText.rectTransform, Vector2.zero, Vector2.one, new Vector2(82f, 0f), new Vector2(-18f, 0f));
 
-            // Close Button (112x112 >= 48dp)
+            // Close Button (108x108 >= 48dp, 48px top/right padding)
             Button closeBtn = Create3DButton(card, "CloseButton", ui.Button3D, PrimaryRed, "X", font, 44f, TextPrimary, out _, out TMP_Text closeLabel);
             RectTransform closeRt = (RectTransform)closeBtn.transform;
             closeRt.anchorMin = new Vector2(1f, 1f);
             closeRt.anchorMax = new Vector2(1f, 1f);
             closeRt.pivot = new Vector2(1f, 1f);
-            closeRt.anchoredPosition = new Vector2(-40f, -28f);
-            closeRt.sizeDelta = new Vector2(112f, 112f);
+            closeRt.anchoredPosition = new Vector2(-48f, -48f);
+            closeRt.sizeDelta = new Vector2(108f, 108f);
             Stretch(closeLabel.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, 8f), Vector2.zero);
 
             // 2-Tab Bar ("BALLS" | "SLINGS")
@@ -785,8 +791,8 @@ namespace NeonSling.Editor
             ballsRt.anchorMin = new Vector2(0f, 1f);
             ballsRt.anchorMax = new Vector2(0.5f, 1f);
             ballsRt.pivot = new Vector2(0.5f, 1f);
-            ballsRt.offsetMin = new Vector2(40f, -284f);
-            ballsRt.offsetMax = new Vector2(-12f, -168f);
+            ballsRt.offsetMin = new Vector2(48f, -288f);
+            ballsRt.offsetMax = new Vector2(-12f, -180f);
             Stretch(ballsTabLabel.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, 8f), Vector2.zero);
 
             Button slingsTab = Create3DButton(card, "SlingsTabButton", ui.Button3D, CardSurface, "SLINGS", font, 34f, TextMuted, out Image slingsTabBg, out TMP_Text slingsTabLabel);
@@ -794,19 +800,19 @@ namespace NeonSling.Editor
             slingsRt.anchorMin = new Vector2(0.5f, 1f);
             slingsRt.anchorMax = new Vector2(1f, 1f);
             slingsRt.pivot = new Vector2(0.5f, 1f);
-            slingsRt.offsetMin = new Vector2(12f, -284f);
-            slingsRt.offsetMax = new Vector2(-40f, -168f);
+            slingsRt.offsetMin = new Vector2(12f, -288f);
+            slingsRt.offsetMax = new Vector2(-48f, -180f);
             Stretch(slingsTabLabel.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, 8f), Vector2.zero);
 
-            // 2x2 Grid of 4 Skin Cards
+            // 2x2 Grid of 4 Skin Cards (48px padding all around)
             RectTransform gridRt = NewRect("SkinsGrid", card);
             gridRt.anchorMin = new Vector2(0f, 0f);
             gridRt.anchorMax = new Vector2(1f, 1f);
-            gridRt.offsetMin = new Vector2(40f, 40f);
-            gridRt.offsetMax = new Vector2(-40f, -316f);
+            gridRt.offsetMin = new Vector2(48f, 48f);
+            gridRt.offsetMax = new Vector2(-48f, -320f);
 
             GridLayoutGroup grid = gridRt.gameObject.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(428f, 556f);
+            grid.cellSize = new Vector2(420f, 550f);
             grid.spacing = new Vector2(24f, 24f);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 2;
@@ -971,7 +977,7 @@ namespace NeonSling.Editor
             track.pivot = new Vector2(0.5f, 0f);
             track.offsetMin = new Vector2(48f, 112f);
             track.offsetMax = new Vector2(-48f, 168f);
-            AddSlicedImage(track.gameObject, ui.BarTrack, BgDark, raycast: false);
+            AddSlicedImage(track.gameObject, ui.BarTrack, BgDark, raycast: false, ppuMultiplier: 1f);
 
             RectTransform fillRt = NewRect("ProgressFill", track);
             Stretch(fillRt, Vector2.zero, Vector2.one, new Vector2(8f, 8f), new Vector2(-8f, -8f));
@@ -1060,21 +1066,22 @@ namespace NeonSling.Editor
             rt.offsetMax = offsetMax;
         }
 
-        private static Image AddSlicedImage(GameObject go, Sprite sprite, Color color, bool raycast)
+        private static Image AddSlicedImage(GameObject go, Sprite sprite, Color color, bool raycast, float ppuMultiplier = 1f)
         {
             Image img = go.AddComponent<Image>();
             img.sprite = sprite;
             img.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
+            img.pixelsPerUnitMultiplier = ppuMultiplier;
             img.color = color;
             img.raycastTarget = raycast;
             return img;
         }
 
-        private static Image AddOverlayBorder(RectTransform parent, Sprite glowSprite, Color color)
+        private static Image AddOverlayBorder(RectTransform parent, Sprite borderSprite, Color color, float ppuMultiplier = 1f)
         {
             RectTransform rt = NewRect("GlowBorder", parent);
-            Stretch(rt, Vector2.zero, Vector2.one, new Vector2(-6f, -6f), new Vector2(6f, 6f));
-            return AddSlicedImage(rt.gameObject, glowSprite, color, raycast: false);
+            StretchFull(rt);
+            return AddSlicedImage(rt.gameObject, borderSprite, color, raycast: false, ppuMultiplier: ppuMultiplier);
         }
 
         private static Image AddIconImage(GameObject go, Sprite sprite, Color color)
@@ -1141,6 +1148,31 @@ namespace NeonSling.Editor
             }
 
             return btn;
+        }
+
+        private static bool NeedsPhase45UiUpgrade()
+        {
+            Sprite pillBorder = AssetDatabase.LoadAssetAtPath<Sprite>(NeonSlingUiAssetGenerator.PillBorderPath);
+            if (pillBorder == null) return true;
+
+            GameObject hudPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabPath);
+            if (hudPrefab == null) return true;
+
+            Transform coinsBorder = hudPrefab.transform.Find("SafeArea/TopBar/CoinsPill/GlowBorder");
+            if (coinsBorder == null) return true;
+
+            Image img = coinsBorder.GetComponent<Image>();
+            if (img == null || img.sprite != pillBorder) return true;
+
+            Sprite glowBorder = AssetDatabase.LoadAssetAtPath<Sprite>(NeonSlingUiAssetGenerator.GlowBorderPath);
+            GameObject powerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PowerMeterPrefabPath);
+            if (powerPrefab == null || glowBorder == null) return true;
+
+            Transform trackBorder = powerPrefab.transform.Find("SafeArea/PowerMeterContainer/BarTrack/GlowBorder");
+            if (trackBorder == null) return true;
+
+            Image trackBorderImg = trackBorder.GetComponent<Image>();
+            return trackBorderImg == null || trackBorderImg.sprite != glowBorder;
         }
 
         private static bool SetRef(SerializedObject so, string propName, Object value)
