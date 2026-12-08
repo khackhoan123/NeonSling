@@ -30,7 +30,7 @@ Rules live in `AGENTS.md`. This file only says WHERE things are.
 | UI | `UI/SafeAreaFitter.cs`, `TactileButtonFX.cs`, `AdSimulationOverlay.cs`, `HudView.cs` (rolling coins, best, mute, Aiming-only SKINS, mid-flight NEW RECORD banner), `PowerMeterView.cs` (thumb zone, glowing PERFECT, pulsing TAP TO FIRE), `UpgradePanelView.cs` (dark scrim, pop-in, x2 ad, 2x2 upgrade cards), `ShopPanelView.cs` (2-tab BALLS/SLINGS 2x2 prefab grid) |
 | SDK mocks | `Services/MockAnalyticsService.cs`, `MockRewardedAdsService.cs` (1.2s unscaled progress) |
 | Feedback | `Feedback/GameEvents.cs` (static bus), `ParticleFeedback.cs` (skin-colored launch/bounce bursts), `ProceduralSfxPlayer.cs` (mute toggle), camera/hitstop/floating-text scripts |
-| Art & UI Assets | `Sprites/Skins/` (4 Ball + 4 Sling PNGs), `Sprites/Icons/` (8 UI & Coin PNGs), `Sprites/UI/` (7 crisp 9-slice UI sprites), `Sprites/Background/` (2 seamless Cyberpunk Night Stadium parallax PNGs), `Fonts/` (`NeonSling_SDF` or fallback), `Prefabs/UI/` (5 Mobile 9:16 UI Prefabs), `design-system/neon-sling/MASTER.md` |
+| Art & UI Assets | `Sprites/Skins/` (4 Ball + 4 Sling PNGs), `Sprites/Icons/` (8 UI & Coin PNGs), `Sprites/UI/` (7 crisp 9-slice UI sprites), `Sprites/Background/` (2 seamless Cyberpunk Night Stadium parallax PNGs), `Sprites/World/` (5 Cyberpunk Neon obstacle & buff PNGs: FlyingKeeper, DummyDefender, MudZone, BoostRing, SpringPad), `Fonts/` (`NeonSling_SDF` or fallback), `Prefabs/UI/` (5 Mobile 9:16 UI Prefabs), `design-system/neon-sling/MASTER.md` |
 
 ## Editor
 - `NeonSlingScenePatcher.cs`: idempotent in-place patch of `Main.unity` (balance refs, Phase 3 CyberSlingLauncher, 8 cosmetic skin assets, Phase 4 UI Prefabs, Phase 4.5 cyberpunk parallax & 9:16 camera framing).
@@ -38,7 +38,7 @@ Rules live in `AGENTS.md`. This file only says WHERE things are.
 - `NeonSlingBackgroundGenerator.cs`: generates 2 seamless tileable Cyberpunk Night Stadium parallax sprites (`Sprites/Background/`).
 - `NeonSlingPhase4UiBuilder.cs`: builds 5 Mobile 9:16 UI Prefabs (`Prefabs/UI/`) from `MASTER.md` and patches `Main.unity` safely in-place.
 - `NeonSlingSceneBuilder.cs`: **LOCKED** under `Danger Zone (Locked)` when `Main.unity` exists to prevent accidental UI Prefab wipe.
-- `NeonSlingSpritePostprocessor.cs`: enforces `Sprite (2D and UI)`, Single mode, clean alpha, and PPU on `Sprites/Skins/`, `Sprites/Icons/`, and `Sprites/Background/`.
+- `NeonSlingSpritePostprocessor.cs`: enforces `Sprite (2D and UI)`, Single mode, clean alpha, and PPU on `Sprites/Skins/`, `Sprites/Icons/`, `Sprites/Background/`, and `Sprites/World/`.
 - `NeonSlingBuildValidator.cs`: `Tools/NeonSling/Validate Project & Build WebGL` (null-ref/missing-script check, PlayerSettings enforcement, WebGL build to `Builds/WebGL`).
 
 ## Tests

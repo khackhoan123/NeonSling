@@ -13,6 +13,7 @@ namespace NeonSling.Editor
         private const string SkinsPrefix = "Assets/_Project/Sprites/Skins/";
         private const string IconsPrefix = "Assets/_Project/Sprites/Icons/";
         private const string BackgroundPrefix = "Assets/_Project/Sprites/Background/";
+        private const string WorldPrefix = "Assets/_Project/Sprites/World/";
 
         private void OnPreprocessTexture()
         {
@@ -21,7 +22,8 @@ namespace NeonSling.Editor
             bool isSkin = assetPath.StartsWith(SkinsPrefix, System.StringComparison.OrdinalIgnoreCase);
             bool isIcon = assetPath.StartsWith(IconsPrefix, System.StringComparison.OrdinalIgnoreCase);
             bool isBackground = assetPath.StartsWith(BackgroundPrefix, System.StringComparison.OrdinalIgnoreCase);
-            if (!isSkin && !isIcon && !isBackground) return;
+            bool isWorld = assetPath.StartsWith(WorldPrefix, System.StringComparison.OrdinalIgnoreCase);
+            if (!isSkin && !isIcon && !isBackground && !isWorld) return;
 
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Sprite;
@@ -50,6 +52,11 @@ namespace NeonSling.Editor
             {
                 // Widescreen parallax backdrops (e.g. 1344x768 -> PPU 64 => 21x12 world units)
                 importer.spritePixelsPerUnit = 64f;
+            }
+            else if (isWorld)
+            {
+                // World obstacles & buffs (512px max dim -> PPU 512 => ~1.0 world unit base)
+                importer.spritePixelsPerUnit = 512f;
             }
             else
             {
