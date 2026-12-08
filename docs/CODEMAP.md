@@ -7,6 +7,7 @@ Rules live in `AGENTS.md`. This file only says WHERE things are.
 - `Game.Runtime` (`Scripts/Runtime`) MonoBehaviours, ScriptableObjects, UI
 - `Game.Editor` (`Scripts/Editor`) scene patcher/builder & sprite importer
 - `Game.Tests.EditMode` (`Tests/EditMode`) NUnit
+- `Game.Tests.PlayMode` (`Tests/PlayMode`) NUnit PlayMode Smoke Tests
 
 ## Core
 | File | Purpose |
@@ -38,6 +39,7 @@ Rules live in `AGENTS.md`. This file only says WHERE things are.
 - `NeonSlingPhase4UiBuilder.cs`: builds 5 Mobile 9:16 UI Prefabs (`Prefabs/UI/`) from `MASTER.md` and patches `Main.unity` safely in-place.
 - `NeonSlingSceneBuilder.cs`: **LOCKED** under `Danger Zone (Locked)` when `Main.unity` exists to prevent accidental UI Prefab wipe.
 - `NeonSlingSpritePostprocessor.cs`: enforces `Sprite (2D and UI)`, Single mode, clean alpha, and PPU on `Sprites/Skins/`, `Sprites/Icons/`, and `Sprites/Background/`.
+- `NeonSlingBuildValidator.cs`: `Tools/NeonSling/Validate Project & Build WebGL` (null-ref/missing-script check, PlayerSettings enforcement, WebGL build to `Builds/WebGL`).
 
 ## Tests
 - `SlingLogicTests.cs` (formulas, upgrades, boost, ground-settle), `CosmeticAndSdkTests.cs` (shop, save, mocks, x2 ads, Phase 3 catalog & `SlingLauncherController` pullback/recoil)
