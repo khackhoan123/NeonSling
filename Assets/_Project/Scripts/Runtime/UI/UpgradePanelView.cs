@@ -326,7 +326,7 @@ namespace NeonSling.Runtime.UI
 
             if (slot.DeltaText != null)
             {
-                slot.DeltaText.text = isMaxLevel ? "MAXED" : FormatStatDelta(slot.Type, balance);
+                slot.DeltaText.text = FormatStatSummary(slot.Type, level, isMaxLevel, balance);
             }
 
             if (slot.CostText != null)
@@ -364,20 +364,54 @@ namespace NeonSling.Runtime.UI
             }
         }
 
-        private static string FormatStatDelta(UpgradeType type, SlingBalanceSO balance)
+        private static string FormatStatSummary(UpgradeType type, int level, bool isMaxLevel, SlingBalanceSO balance)
         {
-            float powerDelta = balance != null ? balance.PowerSpeedPerLevel : 2.6f;
-            float bounceDelta = (balance != null ? balance.BouncinessPerLevel : 0.04f) * 100f;
-            float boostDelta = (balance != null ? balance.BoostPerLevel : 0.12f) * 100f;
-            float incomeDelta = (balance != null ? balance.IncomePerLevel : 0.25f) * 100f;
+            float baseSpeed = balance != null ? balance.BaseLaunchSpeed : 24f;
+            float powerPerLevel = balance != null ? balance.PowerSpeedPerLevel : 2.6f;
+
+            float baseBounce = balance != null ? balance.BaseBounciness : 0.56f;
+            float bouncePerLevel = balance != null ? balance.BouncinessPerLevel : 0.04f;
+            float maxBounce = balance != null ? balance.MaxBounciness : 0.84f;
+
+            float boostPerLevel = balance != null ? balance.BoostPerLevel : 0.12f;
+            float incomePerLevel = balance != null ? balance.IncomePerLevel : 0.25f;
 
             switch (type)
             {
-                case UpgradeType.Power: return $"+{powerDelta:0.0} SPD";
-                case UpgradeType.Bounce: return $"+{bounceDelta:0}% BNC";
-                case UpgradeType.BoostForce: return $"+{boostDelta:0}% BST";
-                case UpgradeType.Income: return $"+{incomeDelta:0}% INC";
-                default: return "+1 LVL";
+                case UpgradeType.Power:
+                {
+                    float current = baseSpeed + (level * powerPerLevel);
+                    return isMaxLevel
+                        ? $"{current:0.0} SPD (MAX)"
+                        : $"{current:0.0} (+{powerPerLevel:0.0}) SPD";
+                }
+                case UpgradeType.Bounce:
+                {
+                    float current = SlingCalculator.CalculateBounciness(level, baseBounce, bouncePerLevel, maxBounce) * 100f;
+                    float next = SlingCalculator.CalculateBounciness(level + 1, baseBounce, bouncePerLevel, maxBounce) * 100f;
+                    float delta = Mathf.Max(0f, next - current);
+                    return isMaxLevel || delta < 0.05f
+                        ? $"{current:0}% BNC (MAX)"
+                        : $"{current:0}% (+{delta:0}%)";
+                }
+                case UpgradeType.BoostForce:
+                {
+                    float current = SlingCalculator.CalculateBoostMultiplier(level, boostPerLevel) * 100f;
+                    float delta = boostPerLevel * 100f;
+                    return isMaxLevel
+                        ? $"{current:0}% BST (MAX)"
+                        : $"{current:0}% (+{delta:0}%)";
+                }
+                case UpgradeType.Income:
+                {
+                    float current = SlingCalculator.CalculateIncomeMultiplier(level, incomePerLevel) * 100f;
+                    float delta = incomePerLevel * 100f;
+                    return isMaxLevel
+                        ? $"{current:0}% INC (MAX)"
+                        : $"{current:0}% (+{delta:0}%)";
+                }
+                default:
+                    return isMaxLevel ? "MAXED" : "+1 LVL";
             }
         }
     }

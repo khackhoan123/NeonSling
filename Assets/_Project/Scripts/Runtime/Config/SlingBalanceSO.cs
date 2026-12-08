@@ -87,6 +87,10 @@ namespace NeonSling.Runtime.Config
             bool hasBoost = false;
             bool hasIncome = false;
 
+            int bounceMaxLevel = BouncinessPerLevel > 0.0001f
+                ? Mathf.Max(1, Mathf.CeilToInt((MaxBounciness - BaseBounciness) / BouncinessPerLevel))
+                : 1;
+
             if (_upgradeDefinitions != null)
             {
                 for (int i = 0; i < _upgradeDefinitions.Length; i++)
@@ -94,7 +98,13 @@ namespace NeonSling.Runtime.Config
                     UpgradeDefinitionSO def = _upgradeDefinitions[i];
                     if (def == null) continue;
 
-                    specs.Add(def.ToSpec(UpgradeCostGrowth));
+                    UpgradeSpec spec = def.ToSpec(UpgradeCostGrowth);
+                    if (def.UpgradeType == UpgradeType.Bounce && spec.MaxLevel <= 0)
+                    {
+                        spec = new UpgradeSpec(spec.Type, spec.DisplayName, spec.BaseCost, spec.CostGrowth, bounceMaxLevel);
+                    }
+
+                    specs.Add(spec);
                     switch (def.UpgradeType)
                     {
                         case UpgradeType.Power: hasPower = true; break;
@@ -106,7 +116,7 @@ namespace NeonSling.Runtime.Config
             }
 
             if (!hasPower) specs.Add(new UpgradeSpec(UpgradeType.Power, "POWER", PowerBaseCost, UpgradeCostGrowth));
-            if (!hasBounce) specs.Add(new UpgradeSpec(UpgradeType.Bounce, "BOUNCE", BounceBaseCost, UpgradeCostGrowth));
+            if (!hasBounce) specs.Add(new UpgradeSpec(UpgradeType.Bounce, "BOUNCE", BounceBaseCost, UpgradeCostGrowth, bounceMaxLevel));
             if (!hasBoost) specs.Add(new UpgradeSpec(UpgradeType.BoostForce, "BOOST", BoostBaseCost, UpgradeCostGrowth));
             if (!hasIncome) specs.Add(new UpgradeSpec(UpgradeType.Income, "INCOME", IncomeBaseCost, UpgradeCostGrowth));
 
