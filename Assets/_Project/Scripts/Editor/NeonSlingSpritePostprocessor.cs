@@ -12,6 +12,7 @@ namespace NeonSling.Editor
     {
         private const string SkinsPrefix = "Assets/_Project/Sprites/Skins/";
         private const string IconsPrefix = "Assets/_Project/Sprites/Icons/";
+        private const string BackgroundPrefix = "Assets/_Project/Sprites/Background/";
 
         private void OnPreprocessTexture()
         {
@@ -19,7 +20,8 @@ namespace NeonSling.Editor
 
             bool isSkin = assetPath.StartsWith(SkinsPrefix, System.StringComparison.OrdinalIgnoreCase);
             bool isIcon = assetPath.StartsWith(IconsPrefix, System.StringComparison.OrdinalIgnoreCase);
-            if (!isSkin && !isIcon) return;
+            bool isBackground = assetPath.StartsWith(BackgroundPrefix, System.StringComparison.OrdinalIgnoreCase);
+            if (!isSkin && !isIcon && !isBackground) return;
 
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Sprite;
@@ -43,6 +45,11 @@ namespace NeonSling.Editor
                 // Ball sprite 512px -> PPU 512 => 1.0 world unit diameter (matches CircleCollider2D radius 0.48)
                 // Sling sprite 512px -> PPU 210 => ~2.44 world units wide for bold arcade Cyber Sling-Cannon presence
                 importer.spritePixelsPerUnit = isBall ? 512f : 210f;
+            }
+            else if (isBackground)
+            {
+                // Widescreen parallax backdrops (e.g. 1344x768 -> PPU 64 => 21x12 world units)
+                importer.spritePixelsPerUnit = 64f;
             }
             else
             {

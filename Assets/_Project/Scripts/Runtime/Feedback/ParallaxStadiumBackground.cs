@@ -15,6 +15,7 @@ namespace NeonSling.Runtime.Feedback
             public Transform[] Segments;
             public float SegmentWidth = 30f;
             public float ParallaxFactor = 0.25f;
+            public float VerticalParallaxFactor = 0f;
             public float BaseY = 2.5f;
             public float ZDepth = 5f;
         }
@@ -78,6 +79,7 @@ namespace NeonSling.Runtime.Feedback
 
             float camX = _cameraTransform.position.x;
             float deltaX = camX - _initialCamPos.x;
+            float deltaY = _cameraTransform.position.y - _initialCamPos.y;
 
             for (int l = 0; l < _layers.Length; l++)
             {
@@ -88,6 +90,7 @@ namespace NeonSling.Runtime.Feedback
                 float width = Mathf.Max(1f, layer.SegmentWidth);
                 float totalSpan = width * layer.Segments.Length;
                 float halfSpan = totalSpan * 0.5f;
+                float layerY = layer.BaseY + deltaY * layer.VerticalParallaxFactor;
 
                 for (int i = 0; i < layer.Segments.Length; i++)
                 {
@@ -102,7 +105,7 @@ namespace NeonSling.Runtime.Feedback
                         baseX += wraps * totalSpan;
                     }
 
-                    seg.position = new Vector3(baseX, layer.BaseY, layer.ZDepth);
+                    seg.position = new Vector3(baseX, layerY, layer.ZDepth);
                 }
             }
         }
