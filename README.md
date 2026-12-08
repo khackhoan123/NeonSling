@@ -2,7 +2,7 @@
 
 > **A 30-second-loop mobile/WebGL arcade game built with Unity 6 (URP 2D), Pure C# Core Architecture, Zero-GC Object Pooling, and Data-Driven SOLID Systems.**
 
-🎮 **[Play WebGL Build on itch.io](https://your-itch-username.itch.io/neonsling)** *(Replace with your live itch.io URL)*
+🎮 **[Play WebGL Build on itch.io](https://khackhoan123.itch.io/neonsling)**
 
 ---
 
